@@ -60,8 +60,8 @@ export default function SalesOrdersPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Sales Orders</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight dark:text-slate-100">Sales Orders</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Customer sales dispatch, stock reservation, and inventory fulfillment lifecycle.
           </p>
         </div>
@@ -75,10 +75,10 @@ export default function SalesOrdersPage() {
       )}
 
       {/* Sales Orders Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:bg-slate-900 dark:border-slate-800">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200">
+            <thead className="bg-slate-50 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-800">
               <tr>
                 <th className="px-6 py-3.5">SO Number</th>
                 <th className="px-6 py-3.5">Customer</th>
@@ -108,20 +108,20 @@ export default function SalesOrdersPage() {
 
                   return (
                     <tr key={so.id} className="hover:bg-slate-50/80 transition">
-                      <td className="px-6 py-4 font-mono font-bold text-slate-900">
+                      <td className="px-6 py-4 font-mono font-bold text-slate-900 dark:text-slate-100">
                         {so.orderNumber}
                       </td>
                       <td className="px-6 py-4">
-                        <span className="font-semibold text-slate-900">{so.customer?.name}</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">{so.customer?.name}</span>
                         <span className="block text-xs text-slate-400">{so.customer?.email}</span>
                       </td>
-                      <td className="px-6 py-4 text-slate-700 font-medium">
+                      <td className="px-6 py-4 text-slate-700 font-medium dark:text-slate-300">
                         {so.warehouse?.name} ({so.warehouse?.code})
                       </td>
-                      <td className="px-6 py-4 text-xs text-slate-500">
+                      <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
                         {formatDate(so.createdAt)}
                       </td>
-                      <td className="px-6 py-4 text-right font-mono font-bold text-slate-900">
+                      <td className="px-6 py-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                         {formatCurrency(so.total)}
                       </td>
                       <td className="px-6 py-4 text-center">

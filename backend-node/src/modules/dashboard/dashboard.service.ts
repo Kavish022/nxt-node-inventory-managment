@@ -1,5 +1,5 @@
-import { prisma } from '../../config/db';
 import { Prisma } from '@prisma/client';
+import { DashboardRepository } from './dashboard.repository';
 
 export class DashboardService {
   static async getOverview(warehouseId?: number) {
@@ -7,52 +7,12 @@ export class DashboardService {
       ? { warehouseId }
       : {};
 
-    const [
-      totalProducts,
-      totalCategories,
-      totalSuppliers,
-      totalCustomers,
-      totalPurchaseOrders,
-      totalSalesOrders,
-      stocks,
-      productsWithStock,
-    ] = await Promise.all([
-      prisma.product.count({ where: { deletedAt: null } }),
-      prisma.category.count({ where: { deletedAt: null } }),
-      prisma.supplier.count({ where: { deletedAt: null } }),
-      prisma.customer.count({ where: { deletedAt: null } }),
-      prisma.purchaseOrder.count(),
-      prisma.salesOrder.count(),
-      prisma.warehouseStock.findMany({
-        where: stockWhere,
-        include: {
-          product: {
-            select: {
-              costPrice: true,
-              sellingPrice: true,
-            },
-          },
-        },
-      }),
-      prisma.product.findMany({
-        where: { deletedAt: null },
-        select: {
-          id: true,
-          name: true,
-          sku: true,
-          minStockLevel: true,
-          stocks: {
-            where: stockWhere,
-            select: { quantity: true },
-          },
-        },
-      }),
-    ]);
+    const metrics = await DashboardRepository.getOverviewMetrics(stockWhere);
 
     let totalStockQuantity = new Prisma.Decimal(0);
     let totalInventoryValue = new Prisma.Decimal(0);
 
-    for (const s of stocks) {
+    for (const s of metrics.stocks) {
       totalStockQuantity = totalStockQuantity.plus(s.quantity);
       totalInventoryValue = totalInventoryValue.plus(s.quantity.mul(s.product.costPrice));
     }
@@ -60,7 +20,7 @@ export class DashboardService {
     let lowStockCount = 0;
     let outOfStockCount = 0;
 
-    for (const p of productsWithStock) {
+    for (const p of metrics.productsWithStock) {
       const currentQty = p.stocks.reduce(
         (sum, item) => sum.plus(item.quantity),
         new Prisma.Decimal(0)
@@ -74,36 +34,22 @@ export class DashboardService {
     }
 
     return {
-      totalProducts,
-      totalCategories,
+      totalProducts: metrics.totalProducts,
+      totalCategories: metrics.totalCategories,
       totalStockQuantity: Number(totalStockQuantity.toFixed(2)),
       totalInventoryValue: Number(totalInventoryValue.toFixed(2)),
       lowStockCount,
       outOfStockCount,
-      totalSuppliers,
-      totalCustomers,
-      totalPurchaseOrders,
-      totalSalesOrders,
+      totalSuppliers: metrics.totalSuppliers,
+      totalCustomers: metrics.totalCustomers,
+      totalPurchaseOrders: metrics.totalPurchaseOrders,
+      totalSalesOrders: metrics.totalSalesOrders,
     };
   }
 
   static async getAnalytics(warehouseId?: number) {
     // 1. Category-wise inventory distribution
-    const categories = await prisma.category.findMany({
-      where: { deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        products: {
-          where: { deletedAt: null },
-          select: {
-            stocks: warehouseId
-              ? { where: { warehouseId }, select: { quantity: true } }
-              : { select: { quantity: true } },
-          },
-        },
-      },
-    });
+    const categories = await DashboardRepository.getCategoriesWithStocks(warehouseId);
 
     const categoryDistribution = categories.map((cat) => {
       let totalQty = new Prisma.Decimal(0);
@@ -120,20 +66,7 @@ export class DashboardService {
     }).filter((c) => c.totalQuantity > 0);
 
     // 2. Warehouse-wise inventory distribution
-    const warehouses = await prisma.warehouse.findMany({
-      where: { deletedAt: null },
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        stocks: {
-          select: {
-            quantity: true,
-            product: { select: { costPrice: true } },
-          },
-        },
-      },
-    });
+    const warehouses = await DashboardRepository.getWarehousesWithStocks();
 
     const warehouseDistribution = warehouses.map((w) => {
       let totalQty = new Prisma.Decimal(0);
@@ -152,22 +85,7 @@ export class DashboardService {
     });
 
     // 3. Low stock alert items
-    const lowStockProducts = await prisma.product.findMany({
-      where: { deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        sku: true,
-        minStockLevel: true,
-        reorderQuantity: true,
-        stocks: {
-          select: {
-            quantity: true,
-            warehouse: { select: { name: true } },
-          },
-        },
-      },
-    });
+    const lowStockProducts = await DashboardRepository.getLowStockProducts();
 
     const lowStockAlerts = lowStockProducts
       .map((p) => {
@@ -191,22 +109,7 @@ export class DashboardService {
     const now = new Date();
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-    const [purchaseOrders, salesOrders] = await Promise.all([
-      prisma.purchaseOrder.findMany({
-        where: {
-          createdAt: { gte: sixMonthsAgo },
-          status: { in: ['APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED'] },
-        },
-        select: { createdAt: true, total: true },
-      }),
-      prisma.salesOrder.findMany({
-        where: {
-          createdAt: { gte: sixMonthsAgo },
-          status: { in: ['CONFIRMED', 'RESERVED', 'PARTIALLY_FULFILLED', 'FULFILLED'] },
-        },
-        select: { createdAt: true, total: true },
-      }),
-    ]);
+    const [purchaseOrders, salesOrders] = await DashboardRepository.getRecentOrdersForTrends(sixMonthsAgo);
 
     const monthlyTrends: Record<string, { month: string; purchases: number; sales: number }> = {};
     for (let i = 5; i >= 0; i--) {
@@ -239,33 +142,7 @@ export class DashboardService {
   }
 
   static async getRecentActivities() {
-    const [movements, purchaseOrders, salesOrders] = await Promise.all([
-      prisma.stockMovement.findMany({
-        take: 10,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          product: { select: { name: true, sku: true } },
-          warehouse: { select: { name: true, code: true } },
-          createdBy: { select: { name: true } },
-        },
-      }),
-      prisma.purchaseOrder.findMany({
-        take: 5,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          supplier: { select: { name: true } },
-          warehouse: { select: { name: true } },
-        },
-      }),
-      prisma.salesOrder.findMany({
-        take: 5,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          customer: { select: { name: true } },
-          warehouse: { select: { name: true } },
-        },
-      }),
-    ]);
+    const [movements, purchaseOrders, salesOrders] = await DashboardRepository.getRecentActivities();
 
     return {
       stockMovements: movements,

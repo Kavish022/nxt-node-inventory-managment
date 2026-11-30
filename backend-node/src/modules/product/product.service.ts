@@ -3,6 +3,8 @@ import { prisma } from '../../config/db';
 import { NotFoundError } from '../../utils/apiError';
 import { buildPagination } from '../../utils/pagination';
 import { toDecimal } from '../../utils/stockMath';
+import { CategoryRepository } from '../category/category.repository';
+import { ProductRepository } from './product.repository';
 
 export class ProductService {
   static async list(query: {
@@ -28,34 +30,12 @@ export class ProductService {
         : {}),
     };
 
-    const [items, totalItems] = await Promise.all([
-      prisma.product.findMany({
-        where,
-        include: {
-          category: true,
-          images: { orderBy: { sortOrder: 'asc' } },
-          stocks: { include: { warehouse: true } },
-        },
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-        orderBy: { createdAt: 'desc' },
-      }),
-      prisma.product.count({ where }),
-    ]);
-
+    const { items, totalItems } = await ProductRepository.findManyPaginated(where, query.page, query.limit);
     return buildPagination(items, query.page, query.limit, totalItems);
   }
 
   static async getById(id: number) {
-    const product = await prisma.product.findFirst({
-      where: { id, deletedAt: null },
-      include: {
-        category: true,
-        images: { orderBy: { sortOrder: 'asc' } },
-        stocks: { include: { warehouse: true } },
-        supplierProducts: { include: { supplier: true } },
-      },
-    });
+    const product = await ProductRepository.findById(id);
     if (!product) {
       throw new NotFoundError('Product not found');
     }
@@ -79,38 +59,35 @@ export class ProductService {
     images?: Array<{ url: string; altText?: string }>;
     createdById: number;
   }) {
-    const category = await prisma.category.findFirst({ where: { id: input.categoryId, deletedAt: null } });
+    const category = await CategoryRepository.findById(input.categoryId);
     if (!category) {
       throw new NotFoundError('Category not found');
     }
 
-    return prisma.product.create({
-      data: {
-        sku: input.sku.trim(),
-        barcode: input.barcode?.trim() || null,
-        name: input.name,
-        description: input.description,
-        categoryId: input.categoryId,
-        brand: input.brand,
-        unitOfMeasure: input.unitOfMeasure ?? 'pcs',
-        costPrice: toDecimal(input.costPrice),
-        sellingPrice: toDecimal(input.sellingPrice),
-        minStockLevel: toDecimal(input.minStockLevel ?? 0),
-        maxStockLevel: input.maxStockLevel !== undefined ? toDecimal(input.maxStockLevel) : null,
-        reorderQuantity: toDecimal(input.reorderQuantity ?? 0),
-        status: input.status ?? 'ACTIVE',
-        createdById: input.createdById,
-        images: input.images
-          ? {
-              create: input.images.map((image, index) => ({
-                url: image.url,
-                altText: image.altText,
-                sortOrder: index,
-              })),
-            }
-          : undefined,
-      },
-      include: { category: true, images: true },
+    return ProductRepository.create({
+      sku: input.sku.trim(),
+      barcode: input.barcode?.trim() || null,
+      name: input.name,
+      description: input.description,
+      brand: input.brand,
+      unitOfMeasure: input.unitOfMeasure ?? 'pcs',
+      costPrice: toDecimal(input.costPrice),
+      sellingPrice: toDecimal(input.sellingPrice),
+      minStockLevel: toDecimal(input.minStockLevel ?? 0),
+      maxStockLevel: input.maxStockLevel !== undefined ? toDecimal(input.maxStockLevel) : null,
+      reorderQuantity: toDecimal(input.reorderQuantity ?? 0),
+      status: input.status ?? 'ACTIVE',
+      category: { connect: { id: input.categoryId } },
+      createdBy: { connect: { id: input.createdById } },
+      images: input.images
+        ? {
+            create: input.images.map((image, index) => ({
+              url: image.url,
+              altText: image.altText,
+              sortOrder: index,
+            })),
+          }
+        : undefined,
     });
   }
 
@@ -137,17 +114,17 @@ export class ProductService {
 
     return prisma.$transaction(async (tx) => {
       if (input.images) {
-        await tx.productImage.deleteMany({ where: { productId: id } });
+        await ProductRepository.deleteImages(id, tx);
       }
 
-      return tx.product.update({
-        where: { id },
-        data: {
+      return ProductRepository.update(
+        id,
+        {
           sku: input.sku?.trim(),
           barcode: input.barcode === undefined ? undefined : input.barcode?.trim() || null,
           name: input.name,
           description: input.description,
-          categoryId: input.categoryId,
+          category: input.categoryId ? { connect: { id: input.categoryId } } : undefined,
           brand: input.brand,
           unitOfMeasure: input.unitOfMeasure,
           costPrice: input.costPrice !== undefined ? toDecimal(input.costPrice) : undefined,
@@ -171,16 +148,13 @@ export class ProductService {
               }
             : undefined,
         },
-        include: { category: true, images: true },
-      });
+        tx
+      );
     });
   }
 
   static async archive(id: number) {
     await ProductService.getById(id);
-    return prisma.product.update({
-      where: { id },
-      data: { status: 'ARCHIVED', deletedAt: new Date() },
-    });
+    return ProductRepository.archive(id);
   }
 }

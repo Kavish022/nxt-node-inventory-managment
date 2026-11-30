@@ -6,6 +6,9 @@ import { buildPagination } from '../../utils/pagination';
 import { applyStockDelta, toDecimal } from '../../utils/stockMath';
 import { NotificationService } from '../notification/notification.service';
 import { broadcastStockUpdate } from '../../socket';
+import { InventoryRepository } from './inventory.repository';
+import { ProductRepository } from '../product/product.repository';
+import { WarehouseRepository } from '../warehouse/warehouse.repository';
 
 type Tx = Prisma.TransactionClient;
 
@@ -24,38 +27,25 @@ interface MovementInput {
 
 export class InventoryService {
   static async getSettings() {
-    const existing = await prisma.inventorySetting.findFirst();
+    const existing = await InventoryRepository.getSettings();
     if (existing) {
       return existing;
     }
-
-    return prisma.inventorySetting.create({
-      data: { allowNegativeStock: false },
-    });
+    return InventoryRepository.createDefaultSettings();
   }
 
   static async updateSettings(allowNegativeStock: boolean) {
     const current = await InventoryService.getSettings();
-    return prisma.inventorySetting.update({
-      where: { id: current.id },
-      data: { allowNegativeStock },
-    });
+    return InventoryRepository.updateSettings(current.id, allowNegativeStock);
   }
 
   static async applyMovement(input: MovementInput, client: Tx | typeof prisma = prisma) {
-    const settings = await client.inventorySetting.findFirst();
+    const settings = await InventoryRepository.getSettings(client);
     const allowNegativeStock = settings?.allowNegativeStock ?? false;
     const delta = toDecimal(input.quantityDelta);
     const reservedDelta = toDecimal(input.reservedDelta ?? 0);
 
-    const stock = await client.warehouseStock.findUnique({
-      where: {
-        uq_warehouse_product_stock: {
-          warehouseId: input.warehouseId,
-          productId: input.productId,
-        },
-      },
-    });
+    const stock = await InventoryRepository.getStock(input.warehouseId, input.productId, client);
 
     const currentQty = stock?.quantity ?? new Prisma.Decimal(0);
     const currentReserved = stock?.reservedQuantity ?? new Prisma.Decimal(0);
@@ -72,27 +62,16 @@ export class InventoryService {
       throw new UnprocessableEntityError('Reserved quantity is invalid for the available stock');
     }
 
-    const upserted = await client.warehouseStock.upsert({
-      where: {
-        uq_warehouse_product_stock: {
-          warehouseId: input.warehouseId,
-          productId: input.productId,
-        },
-      },
-      update: {
-        quantity: nextQty,
-        reservedQuantity: nextReserved,
-      },
-      create: {
-        warehouseId: input.warehouseId,
-        productId: input.productId,
-        quantity: nextQty,
-        reservedQuantity: nextReserved,
-      },
-    });
+    const upserted = await InventoryRepository.upsertStock(
+      input.warehouseId,
+      input.productId,
+      nextQty,
+      nextReserved,
+      client
+    );
 
-    const movement = await client.stockMovement.create({
-      data: {
+    const movement = await InventoryRepository.createMovement(
+      {
         type: input.type,
         productId: input.productId,
         warehouseId: input.warehouseId,
@@ -104,7 +83,8 @@ export class InventoryService {
         notes: input.notes,
         createdById: input.createdById,
       },
-    });
+      client
+    );
 
     broadcastStockUpdate({
       productId: input.productId,
@@ -124,12 +104,12 @@ export class InventoryService {
     notes?: string;
     createdById: number;
   }) {
-    const product = await prisma.product.findFirst({ where: { id: input.productId, deletedAt: null } });
+    const product = await ProductRepository.findById(input.productId);
     if (!product) {
       throw new NotFoundError('Product not found');
     }
 
-    const warehouse = await prisma.warehouse.findFirst({ where: { id: input.warehouseId, deletedAt: null } });
+    const warehouse = await WarehouseRepository.findById(input.warehouseId);
     if (!warehouse) {
       throw new NotFoundError('Warehouse not found');
     }
@@ -139,14 +119,7 @@ export class InventoryService {
 
     const result = await prisma.$transaction(async (tx) => {
       if (input.type === 'ADJUSTMENT' || input.type === 'RECONCILIATION') {
-        const current = await tx.warehouseStock.findUnique({
-          where: {
-            uq_warehouse_product_stock: {
-              warehouseId: input.warehouseId,
-              productId: input.productId,
-            },
-          },
-        });
+        const current = await InventoryRepository.getStock(input.warehouseId, input.productId, tx);
         const currentQty = current?.quantity ?? new Prisma.Decimal(0);
         const delta = toDecimal(input.quantity).minus(currentQty);
         return InventoryService.applyMovement(
@@ -162,17 +135,17 @@ export class InventoryService {
         );
       }
 
-      // return InventoryService.applyMovement(
-      //   {
-      //     type: input.type,
-      //     productId: input.productId,
-      //     warehouseId: input.warehouseId,
-      //     quantityDelta: signedQuantity,
-      //     notes: input.notes,
-      //     createdById: input.createdById,
-      //   },
-      //   tx
-      // );
+      return InventoryService.applyMovement(
+        {
+          type: input.type,
+          productId: input.productId,
+          warehouseId: input.warehouseId,
+          quantityDelta: signedQuantity,
+          notes: input.notes,
+          createdById: input.createdById,
+        },
+        tx
+      );
     });
 
     await InventoryService.raiseStockAlerts(input.productId);
@@ -219,10 +192,11 @@ export class InventoryService {
         tx
       );
 
-      await tx.stockMovement.update({
-        where: { id: outgoing.movement.id },
-        data: { referenceId: incoming.movement.id },
-      });
+      await InventoryRepository.updateMovement(
+        outgoing.movement.id,
+        { referenceId: incoming.movement.id },
+        tx
+      );
 
       return { outgoing, incoming };
     });
@@ -263,19 +237,7 @@ export class InventoryService {
       ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
     };
 
-    const [items, totalItems] = await Promise.all([
-      prisma.warehouseStock.findMany({
-        where,
-        include: {
-          product: { include: { category: true } },
-          warehouse: true,
-        },
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-        orderBy: { updatedAt: 'desc' },
-      }),
-      prisma.warehouseStock.count({ where }),
-    ]);
+    const { items, totalItems } = await InventoryRepository.findStocksPaginated(where, query.page, query.limit);
 
     const filtered = query.lowStock
       ? items.filter((item) => item.quantity.lessThanOrEqualTo(item.product.minStockLevel))
@@ -297,29 +259,12 @@ export class InventoryService {
       ...(query.type ? { type: query.type } : {}),
     };
 
-    const [items, totalItems] = await Promise.all([
-      prisma.stockMovement.findMany({
-        where,
-        include: {
-          product: { select: { id: true, name: true, sku: true } },
-          warehouse: { select: { id: true, name: true, code: true } },
-          createdBy: { select: { id: true, name: true } },
-        },
-        orderBy: { createdAt: 'desc' },
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-      }),
-      prisma.stockMovement.count({ where }),
-    ]);
-
+    const { items, totalItems } = await InventoryRepository.findMovementsPaginated(where, query.page, query.limit);
     return buildPagination(items, query.page, query.limit, totalItems);
   }
 
   static async raiseStockAlerts(productId: number) {
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
-      include: { stocks: true },
-    });
+    const product = await InventoryRepository.findProductWithStocks(productId);
     if (!product) {
       return;
     }

@@ -1,6 +1,6 @@
-import { prisma } from '../../config/db';
 import { Prisma } from '@prisma/client';
 import { buildPagination } from '../../utils/pagination';
+import { ReportsRepository } from './reports.repository';
 
 export class ReportsService {
   static async getStockValuationReport(query: { warehouseId?: number }) {
@@ -8,23 +8,7 @@ export class ReportsService {
       ? { warehouseId: query.warehouseId }
       : {};
 
-    const stocks = await prisma.warehouseStock.findMany({
-      where,
-      include: {
-        warehouse: { select: { id: true, name: true, code: true } },
-        product: {
-          select: {
-            id: true,
-            sku: true,
-            name: true,
-            costPrice: true,
-            sellingPrice: true,
-            category: { select: { name: true } },
-          },
-        },
-      },
-      orderBy: { product: { name: 'asc' } },
-    });
+    const stocks = await ReportsRepository.getValuationStocks(where);
 
     let totalValuationCost = new Prisma.Decimal(0);
     let totalValuationRetail = new Prisma.Decimal(0);
@@ -69,15 +53,7 @@ export class ReportsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
 
-    const products = await prisma.product.findMany({
-      where: { deletedAt: null },
-      include: {
-        category: { select: { name: true } },
-        stocks: query.warehouseId
-          ? { where: { warehouseId: query.warehouseId }, include: { warehouse: true } }
-          : { include: { warehouse: true } },
-      },
-    });
+    const products = await ReportsRepository.getProductsForLowStock(query.warehouseId);
 
     const lowStockItems = products
       .map((p) => {
@@ -125,21 +101,7 @@ export class ReportsService {
         : {}),
     };
 
-    const [items, totalItems] = await Promise.all([
-      prisma.stockMovement.findMany({
-        where,
-        skip: (page - 1) * limit,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          product: { select: { id: true, sku: true, name: true } },
-          warehouse: { select: { id: true, code: true, name: true } },
-          createdBy: { select: { id: true, name: true, email: true } },
-        },
-      }),
-      prisma.stockMovement.count({ where }),
-    ]);
-
+    const { items, totalItems } = await ReportsRepository.getStockMovementsPaginated(where, page, limit);
     return buildPagination(items, page, limit, totalItems);
   }
 
@@ -160,15 +122,7 @@ export class ReportsService {
         : {}),
     };
 
-    const orders = await prisma.purchaseOrder.findMany({
-      where,
-      include: {
-        supplier: { select: { name: true } },
-        warehouse: { select: { name: true } },
-        items: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const orders = await ReportsRepository.getPurchaseOrdersReport(where);
 
     let totalSpend = new Prisma.Decimal(0);
     orders.forEach((o) => {
@@ -201,15 +155,7 @@ export class ReportsService {
         : {}),
     };
 
-    const orders = await prisma.salesOrder.findMany({
-      where,
-      include: {
-        customer: { select: { name: true } },
-        warehouse: { select: { name: true } },
-        items: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const orders = await ReportsRepository.getSalesOrdersReport(where);
 
     let totalRevenue = new Prisma.Decimal(0);
     orders.forEach((o) => {

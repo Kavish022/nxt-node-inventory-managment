@@ -104,7 +104,7 @@ export default function ProductsPage() {
       {/* Header & Action */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Product Catalog</h1>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight dark:text-slate-100">Product Catalog</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">Manage SKUs, stock thresholds, pricing, and category mappings.</p>
         </div>
         <button
@@ -237,7 +237,7 @@ export default function ProductsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 dark:border dark:border-slate-800">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4 dark:border-slate-800">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Add New Product</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white dark:text-slate-100">Add New Product</h3>
               <button
                 onClick={() => setIsModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold"

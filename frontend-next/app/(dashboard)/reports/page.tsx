@@ -46,8 +46,8 @@ export default function ReportsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Reports & Business Analytics</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight dark:text-slate-100">Reports & Business Analytics</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Export audit-ready inventory valuation reports, stock health assessments, and tax records.
           </p>
         </div>
@@ -61,7 +61,7 @@ export default function ReportsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-slate-200">
+      <div className="border-b border-slate-200 dark:border-slate-800">
         <div className="flex gap-6">
           <button
             onClick={() => setActiveTab('valuation')}
@@ -90,24 +90,24 @@ export default function ReportsPage() {
         <div className="space-y-6">
           {/* Summary Cards */}
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-slate-500">Total Valuation (Cost)</span>
-              <h3 className="mt-2 text-2xl font-extrabold text-slate-900">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+              <span className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Total Valuation (Cost)</span>
+              <h3 className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
                 {formatCurrency(valuationData?.summary?.totalValuationAtCost || 0)}
               </h3>
               <p className="mt-1 text-xs text-slate-400">Total balance sheet asset value</p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-slate-500">Total Valuation (Retail)</span>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+              <span className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Total Valuation (Retail)</span>
               <h3 className="mt-2 text-2xl font-extrabold text-emerald-600">
                 {formatCurrency(valuationData?.summary?.totalValuationAtRetail || 0)}
               </h3>
               <p className="mt-1 text-xs text-slate-400">Potential gross realization</p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-slate-500">Gross Margin Potential</span>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+              <span className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Gross Margin Potential</span>
               <h3 className="mt-2 text-2xl font-extrabold text-indigo-600">
                 {formatCurrency(
                   (valuationData?.summary?.totalValuationAtRetail || 0) -
@@ -117,9 +117,9 @@ export default function ReportsPage() {
               <p className="mt-1 text-xs text-slate-400">Projected inventory margin</p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-slate-500">Total On-Hand Units</span>
-              <h3 className="mt-2 text-2xl font-extrabold text-slate-900">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+              <span className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Total On-Hand Units</span>
+              <h3 className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
                 {valuationData?.summary?.totalQuantity || 0}
               </h3>
               <p className="mt-1 text-xs text-slate-400">Across all warehouses</p>
@@ -127,10 +127,10 @@ export default function ReportsPage() {
           </div>
 
           {/* Detailed Valuation Table */}
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:bg-slate-900 dark:border-slate-800">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200">
+                <thead className="bg-slate-50 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-800">
                   <tr>
                     <th className="px-6 py-3.5">Warehouse</th>
                     <th className="px-6 py-3.5">SKU & Item</th>
@@ -159,24 +159,24 @@ export default function ReportsPage() {
                     valuationData.items.map((row: any) => (
                       <tr key={row.stockId} className="hover:bg-slate-50/80 transition">
                         <td className="px-6 py-4">
-                          <span className="font-semibold text-slate-800">{row.warehouseCode}</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{row.warehouseCode}</span>
                           <span className="block text-xs text-slate-400">{row.warehouseName}</span>
                         </td>
                         <td className="px-6 py-4">
-                          <span className="font-medium text-slate-900">{row.productName}</span>
-                          <span className="block font-mono text-xs text-slate-500">{row.sku}</span>
+                          <span className="font-medium text-slate-900 dark:text-slate-100">{row.productName}</span>
+                          <span className="block font-mono text-xs text-slate-500 dark:text-slate-400">{row.sku}</span>
                         </td>
-                        <td className="px-6 py-4 text-xs text-slate-600">{row.category}</td>
-                        <td className="px-6 py-4 text-right font-bold text-slate-900 font-mono">
+                        <td className="px-6 py-4 text-xs text-slate-600 dark:text-slate-400">{row.category}</td>
+                        <td className="px-6 py-4 text-right font-bold text-slate-900 font-mono dark:text-slate-100">
                           {row.availableQuantity}
                         </td>
-                        <td className="px-6 py-4 text-right font-mono text-slate-600">
+                        <td className="px-6 py-4 text-right font-mono text-slate-600 dark:text-slate-400">
                           {formatCurrency(row.costPrice)}
                         </td>
-                        <td className="px-6 py-4 text-right font-mono text-slate-600">
+                        <td className="px-6 py-4 text-right font-mono text-slate-600 dark:text-slate-400">
                           {formatCurrency(row.sellingPrice)}
                         </td>
-                        <td className="px-6 py-4 text-right font-mono font-bold text-slate-900">
+                        <td className="px-6 py-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                           {formatCurrency(row.valuationAtCost)}
                         </td>
                         <td className="px-6 py-4 text-right font-mono font-bold text-emerald-600">
@@ -192,10 +192,10 @@ export default function ReportsPage() {
         </div>
       ) : (
         /* Low Stock Analysis Tab */
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:bg-slate-900 dark:border-slate-800">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200">
+              <thead className="bg-slate-50 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-800">
                 <tr>
                   <th className="px-6 py-3.5">Product Name</th>
                   <th className="px-6 py-3.5">SKU</th>
@@ -222,13 +222,13 @@ export default function ReportsPage() {
                 ) : (
                   lowStockData.items.map((item: any) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                      <td className="px-6 py-4 font-semibold text-slate-900">{item.name}</td>
-                      <td className="px-6 py-4 font-mono text-xs text-slate-600">{item.sku}</td>
-                      <td className="px-6 py-4 text-xs text-slate-600">{item.category}</td>
+                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-slate-100">{item.name}</td>
+                      <td className="px-6 py-4 font-mono text-xs text-slate-600 dark:text-slate-400">{item.sku}</td>
+                      <td className="px-6 py-4 text-xs text-slate-600 dark:text-slate-400">{item.category}</td>
                       <td className="px-6 py-4 text-right font-mono font-bold text-amber-700">
                         {item.currentStock}
                       </td>
-                      <td className="px-6 py-4 text-right font-mono text-slate-600">
+                      <td className="px-6 py-4 text-right font-mono text-slate-600 dark:text-slate-400">
                         {item.minStockLevel}
                       </td>
                       <td className="px-6 py-4 text-right font-mono font-bold text-rose-600">

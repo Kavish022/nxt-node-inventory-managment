@@ -58,8 +58,8 @@ export default function WarehousesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Warehouse Facilities</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight dark:text-slate-100">Warehouse Facilities</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Multi-location inventory tracking, distribution hubs, and storage facilities.
           </p>
         </div>
@@ -85,7 +85,7 @@ export default function WarehousesPage() {
           warehousesData.items.map((wh) => (
             <div
               key={wh.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition"
+              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition dark:bg-slate-900 dark:border-slate-800"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -97,9 +97,9 @@ export default function WarehousesPage() {
                   </span>
                 </div>
 
-                <h3 className="text-lg font-bold text-slate-900">{wh.name}</h3>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{wh.name}</h3>
 
-                <div className="mt-3 space-y-1.5 text-xs text-slate-500">
+                <div className="mt-3 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
                   <div className="flex items-center gap-2">
                     <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                     <span>{wh.address ? `${wh.address}, ${wh.city || ''}` : wh.city || 'Location unassigned'}</span>
@@ -112,8 +112,8 @@ export default function WarehousesPage() {
               </div>
 
               <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500">Facility Code</span>
-                <span className="font-mono font-bold text-slate-800">{wh.code}</span>
+                <span className="text-slate-500 dark:text-slate-400">Facility Code</span>
+                <span className="font-mono font-bold text-slate-800 dark:text-slate-100">{wh.code}</span>
               </div>
             </div>
           ))
@@ -123,9 +123,9 @@ export default function WarehousesPage() {
       {/* Create Warehouse Modal Dialog */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="text-lg font-bold text-slate-900">Add Warehouse Facility</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Add Warehouse Facility</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 font-bold">
                 ✕
               </button>
@@ -146,58 +146,58 @@ export default function WarehousesPage() {
               className="space-y-4"
             >
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Facility Code *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Facility Code *</label>
                 <input
                   type="text"
                   required
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="e.g. WH-SOUTH"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 uppercase font-mono"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 uppercase font-mono dark:border-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Facility Name *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Facility Name *</label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Southern Regional Depot"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Street Address</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Street Address</label>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="e.g. 500 Industrial Pkwy"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">City</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">City</label>
                   <input
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="e.g. Houston"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Country</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Country</label>
                   <input
                     type="text"
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                   />
                 </div>
               </div>
@@ -206,7 +206,7 @@ export default function WarehousesPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
                 >
                   Cancel
                 </button>

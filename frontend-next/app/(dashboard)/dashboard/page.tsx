@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { getSocket } from '@/lib/socket';
-import { useTheme } from '@/providers/theme-provider';
+import { useTheme } from 'next-themes';
 import { DashboardOverview, DashboardAnalytics, ApiResponse } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import {
@@ -40,10 +40,10 @@ const PIE_COLORS = ['#0284c7', '#0ea5e9', '#38bdf8', '#7dd3fc', '#bae6fd'];
 
 export default function DashboardPage() {
   const queryClient = useQueryClient();
-  const { theme } = useTheme();
-  const isDark = theme === 'dark';
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
 
-  // 1. Fetch Overview KPIs
+  // 1. Fetch Overview 
   const { data: overview, isLoading: isOverviewLoading } = useQuery<DashboardOverview>({
     queryKey: ['dashboard-overview'],
     queryFn: async () => {
@@ -147,7 +147,7 @@ export default function DashboardPage() {
       {/* Page Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Executive Dashboard</h1>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight dark:text-slate-100">Dashboard</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">Live inventory valuation, demand trends, and stock movements.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -176,7 +176,7 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div className="mt-4">
-                <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">{card.value}</h3>
+                <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white dark:text-slate-100">{card.value}</h3>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{card.subtitle}</p>
               </div>
             </div>
@@ -190,7 +190,7 @@ export default function DashboardPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Procurement vs Sales Trends</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white dark:text-slate-100">Procurement vs Sales Trends</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">Monthly aggregate order values (past 6 months)</p>
             </div>
           </div>
@@ -224,7 +224,7 @@ export default function DashboardPage() {
 
         {/* Category Breakdown (1 Col) */}
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">Category Distribution</h3>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1 dark:text-slate-100">Category Distribution</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Stock units per category</p>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -265,7 +265,7 @@ export default function DashboardPage() {
           <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-500" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Items Needing Reorder</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white dark:text-slate-100">Items Needing Reorder</h3>
             </div>
             <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800">
               {analytics?.lowStockAlerts?.length || 0} Alerts
@@ -299,7 +299,7 @@ export default function DashboardPage() {
           <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Recent Stock Movements</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white dark:text-slate-100">Recent Stock Movements</h3>
             </div>
             <span className="text-xs text-slate-500 dark:text-slate-400">Audit Trail</span>
           </div>

@@ -139,8 +139,8 @@ export default function InventoryPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Stock Operations & Audit Log</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight dark:text-slate-100">Stock Operations & Audit Log</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Execute manual stock adjustments, warehouse transfers, and view immutable audit trails.
           </p>
         </div>
@@ -161,7 +161,7 @@ export default function InventoryPage() {
               resetTransferForm();
               setIsTransferModalOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             <ArrowLeftRight className="h-4 w-4" />
             <span>Transfer Warehouses</span>
@@ -177,18 +177,18 @@ export default function InventoryPage() {
       )}
 
       {/* Movements Audit Log Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:bg-slate-900 dark:border-slate-800">
+        <div className="border-b border-slate-200 px-6 py-4 flex items-center justify-between dark:border-slate-800">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-sky-600" />
-            <h3 className="text-sm font-bold text-slate-900">Stock Movements History</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Stock Movements History</h3>
           </div>
-          <span className="text-xs text-slate-500">Real-Time Ledger</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">Real-Time Ledger</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200">
+            <thead className="bg-slate-50 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-800">
               <tr>
                 <th className="px-6 py-3.5">Date & Time</th>
                 <th className="px-6 py-3.5">Type</th>
@@ -219,19 +219,19 @@ export default function InventoryPage() {
 
                   return (
                     <tr key={m.id} className="hover:bg-slate-50/80 transition">
-                      <td className="px-6 py-4 font-mono text-xs text-slate-500">
+                      <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">
                         {new Date(m.createdAt).toLocaleString()}
                       </td>
                       <td className="px-6 py-4">
-                        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           {m.type}
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="font-semibold text-slate-900">{m.product?.name}</span>
-                        <span className="block text-xs font-mono text-slate-500">{m.product?.sku}</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">{m.product?.name}</span>
+                        <span className="block text-xs font-mono text-slate-500 dark:text-slate-400">{m.product?.sku}</span>
                       </td>
-                      <td className="px-6 py-4 text-slate-700 font-medium">
+                      <td className="px-6 py-4 text-slate-700 font-medium dark:text-slate-300">
                         {m.warehouse?.name} ({m.warehouse?.code})
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -243,10 +243,10 @@ export default function InventoryPage() {
                           {isPositive ? `+${m.quantity}` : m.quantity}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right font-mono font-bold text-slate-900">
+                      <td className="px-6 py-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                         {m.resultingQuantity}
                       </td>
-                      <td className="px-6 py-4 text-xs text-slate-500 max-w-xs truncate">
+                      <td className="px-6 py-4 text-xs text-slate-500 max-w-xs truncate dark:text-slate-400">
                         {m.notes || '-'}
                       </td>
                     </tr>
@@ -261,9 +261,9 @@ export default function InventoryPage() {
       {/* Adjust Modal Dialog */}
       {isAdjustModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="text-lg font-bold text-slate-900">Adjust Inventory Level</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Adjust Inventory Level</h3>
               <button
                 onClick={() => setIsAdjustModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 text-lg font-bold"
@@ -287,12 +287,12 @@ export default function InventoryPage() {
               className="space-y-4"
             >
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Select Product *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Select Product *</label>
                 <select
                   required
                   value={adjustProductId}
                   onChange={(e) => setAdjustProductId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 >
                   <option value="">Choose Product</option>
                   {products?.map((p) => (
@@ -304,12 +304,12 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Select Warehouse *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Select Warehouse *</label>
                 <select
                   required
                   value={adjustWarehouseId}
                   onChange={(e) => setAdjustWarehouseId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 >
                   <option value="">Choose Warehouse</option>
                   {warehouses?.map((w) => (
@@ -322,11 +322,11 @@ export default function InventoryPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Operation Type *</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Operation Type *</label>
                   <select
                     value={adjustType}
                     onChange={(e) => setAdjustType(e.target.value as any)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                   >
                     <option value="STOCK_IN">Stock In (+)</option>
                     <option value="STOCK_OUT">Stock Out (-)</option>
@@ -335,7 +335,7 @@ export default function InventoryPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Quantity *</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Quantity *</label>
                   <input
                     type="number"
                     step="0.01"
@@ -344,19 +344,19 @@ export default function InventoryPage() {
                     value={adjustQuantity}
                     onChange={(e) => setAdjustQuantity(e.target.value)}
                     placeholder="e.g. 25"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 font-mono"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 font-mono dark:border-slate-700"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Reason / Notes</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Reason / Notes</label>
                 <textarea
                   rows={2}
                   value={adjustNotes}
                   onChange={(e) => setAdjustNotes(e.target.value)}
                   placeholder="e.g. Discrepancy found during quarterly physical audit"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 />
               </div>
 
@@ -364,7 +364,7 @@ export default function InventoryPage() {
                 <button
                   type="button"
                   onClick={() => setIsAdjustModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
                 >
                   Cancel
                 </button>
@@ -384,9 +384,9 @@ export default function InventoryPage() {
       {/* Transfer Modal Dialog */}
       {isTransferModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="text-lg font-bold text-slate-900">Transfer Between Warehouses</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Transfer Between Warehouses</h3>
               <button
                 onClick={() => setIsTransferModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 text-lg font-bold"
@@ -410,12 +410,12 @@ export default function InventoryPage() {
               className="space-y-4"
             >
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Select Product *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Select Product *</label>
                 <select
                   required
                   value={transferProductId}
                   onChange={(e) => setTransferProductId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 >
                   <option value="">Choose Product</option>
                   {products?.map((p) => (
@@ -428,12 +428,12 @@ export default function InventoryPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Source Warehouse *</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Source Warehouse *</label>
                   <select
                     required
                     value={fromWarehouseId}
                     onChange={(e) => setFromWarehouseId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                   >
                     <option value="">From WH</option>
                     {warehouses?.map((w) => (
@@ -444,12 +444,12 @@ export default function InventoryPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Destination WH *</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Destination WH *</label>
                   <select
                     required
                     value={toWarehouseId}
                     onChange={(e) => setToWarehouseId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                   >
                     <option value="">To WH</option>
                     {warehouses?.map((w) => (
@@ -462,7 +462,7 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Quantity to Transfer *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Quantity to Transfer *</label>
                 <input
                   type="number"
                   step="0.01"
@@ -471,18 +471,18 @@ export default function InventoryPage() {
                   value={transferQuantity}
                   onChange={(e) => setTransferQuantity(e.target.value)}
                   placeholder="e.g. 15"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 font-mono"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 font-mono dark:border-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Transfer Notes</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Transfer Notes</label>
                 <textarea
                   rows={2}
                   value={transferNotes}
                   onChange={(e) => setTransferNotes(e.target.value)}
                   placeholder="e.g. Inter-warehouse rebalancing for West coast demand"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 />
               </div>
 
@@ -490,7 +490,7 @@ export default function InventoryPage() {
                 <button
                   type="button"
                   onClick={() => setIsTransferModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
                 >
                   Cancel
                 </button>

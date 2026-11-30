@@ -39,7 +39,7 @@ export default function PaymentDetailPage() {
     },
   });
   if (payment.isLoading)
-    return <p className="text-sm text-slate-500">Loading payment…</p>;
+    return <p className="text-sm text-slate-500 dark:text-slate-400">Loading payment…</p>;
   if (payment.error || !payment.data)
     return (
       <div className="space-y-4">
@@ -66,7 +66,7 @@ export default function PaymentDetailPage() {
             <h1 className="text-2xl font-bold">
               {record.description || 'Payment details'}
             </h1>
-            <p className="mt-2 break-all font-mono text-xs text-slate-500">
+            <p className="mt-2 break-all font-mono text-xs text-slate-500 dark:text-slate-400">
               {record.reference}
             </p>
           </div>
@@ -77,21 +77,21 @@ export default function PaymentDetailPage() {
         </p>
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-slate-500">Payer</dt>
+            <dt className="text-slate-500 dark:text-slate-400">Payer</dt>
             <dd className="mt-1 font-medium">{record.sender.name}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Receiver</dt>
+            <dt className="text-slate-500 dark:text-slate-400">Receiver</dt>
             <dd className="mt-1 font-medium">{record.receiver.name}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Created</dt>
+            <dt className="text-slate-500 dark:text-slate-400">Created</dt>
             <dd className="mt-1">
               {new Date(record.createdAt).toLocaleString()}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Last payment result</dt>
+            <dt className="text-slate-500 dark:text-slate-400">Last payment result</dt>
             <dd className="mt-1">
               {record.processedAt
                 ? new Date(record.processedAt).toLocaleString()
@@ -101,7 +101,7 @@ export default function PaymentDetailPage() {
         </dl>
         {search.get('checkout') === 'cancelled' &&
           record.status !== 'SUCCESS' && (
-            <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800">
+            <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-400">
               You returned from Checkout. Returning here does not cancel or
               confirm a payment.
             </p>
@@ -136,7 +136,7 @@ export default function PaymentDetailPage() {
       <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="font-semibold">Attempts and receipts</h2>
         {!record.attempts?.length ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Confirmed payment attempts and their slips will appear here.
           </p>
         ) : (
@@ -147,7 +147,7 @@ export default function PaymentDetailPage() {
             >
               <div>
                 <PaymentStatusBadge status={attempt.status} />
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                   {new Date(attempt.createdAt).toLocaleString()}
                 </p>
                 {attempt.receipt.failureReason && (
@@ -169,7 +169,7 @@ export default function PaymentDetailPage() {
             </div>
           ))
         )}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           Downloaded receipts are printable HTML files. Open the file and use
           Print to save it as PDF.
         </p>

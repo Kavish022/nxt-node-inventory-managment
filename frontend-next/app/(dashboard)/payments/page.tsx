@@ -97,7 +97,7 @@ export default function PaymentsPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Payments</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Request payments, pay securely, and keep every receipt.
           </p>
         </div>
@@ -110,7 +110,7 @@ export default function PaymentsPage() {
       <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="font-semibold">Receive payments with Stripe Connect</h2>
         {connect.isLoading ? (
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
             Checking your payment account…
           </p>
         ) : connect.error ? (
@@ -121,7 +121,7 @@ export default function PaymentsPage() {
             </button>
           </p>
         ) : !connect.data?.configured ? (
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
             Payments are not available yet. Contact your administrator to enable
             Stripe.
           </p>
@@ -131,7 +131,7 @@ export default function PaymentsPage() {
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {connect.data.connected
                 ? 'Finish your account verification with Stripe to receive payments.'
                 : 'Connect your account so payments can be sent to you.'}
@@ -189,7 +189,7 @@ export default function PaymentsPage() {
           className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
         >
           <h2 className="font-semibold">Request a payment</h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             The payment will be sent to your connected Stripe account.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -282,19 +282,19 @@ export default function PaymentsPage() {
           </button>
         </div>
         {payments.isLoading ? (
-          <p className="p-6 text-sm text-slate-500">Loading payments…</p>
+          <p className="p-6 text-sm text-slate-500 dark:text-slate-400">Loading payments…</p>
         ) : payments.error ? (
           <p role="alert" className="p-6 text-sm text-rose-600">
             {paymentError(payments.error)}
           </p>
         ) : !payments.data?.data.length ? (
-          <p className="p-6 text-sm text-slate-500">
+          <p className="p-6 text-sm text-slate-500 dark:text-slate-400">
             Your sent and received payment requests will appear here.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                 <tr>
                   <th className="p-4">Payment</th>
                   <th className="p-4">From / To</th>
@@ -309,7 +309,7 @@ export default function PaymentsPage() {
                   <tr key={payment.id}>
                     <td className="max-w-xs p-4">
                       <p className="font-medium">{payment.description}</p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {payment.senderId === user?.id
                           ? 'You pay'
                           : 'You receive'}
@@ -317,7 +317,7 @@ export default function PaymentsPage() {
                     </td>
                     <td className="p-4">
                       <p>{payment.sender.name}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         to {payment.receiver.name}
                       </p>
                     </td>
@@ -327,7 +327,7 @@ export default function PaymentsPage() {
                     <td className="p-4">
                       <PaymentStatusBadge status={payment.status} />
                     </td>
-                    <td className="p-4 text-slate-500">
+                    <td className="p-4 text-slate-500 dark:text-slate-400">
                       {new Date(payment.createdAt).toLocaleString()}
                     </td>
                     <td className="p-4">

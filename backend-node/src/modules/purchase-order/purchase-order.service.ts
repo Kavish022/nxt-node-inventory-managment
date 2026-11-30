@@ -7,6 +7,7 @@ import { buildPagination } from '../../utils/pagination';
 import { moneyLineTotal, toDecimal } from '../../utils/stockMath';
 import { InventoryService } from '../inventory/inventory.service';
 import { NotificationService } from '../notification/notification.service';
+import { PurchaseOrderRepository } from './purchase-order.repository';
 
 interface OrderItemInput {
   productId: number;
@@ -30,30 +31,12 @@ export class PurchaseOrderService {
         : {}),
     };
 
-    const [items, totalItems] = await Promise.all([
-      prisma.purchaseOrder.findMany({
-        where,
-        include: { supplier: true, warehouse: true, items: true },
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-        orderBy: { createdAt: 'desc' },
-      }),
-      prisma.purchaseOrder.count({ where }),
-    ]);
-
+    const { items, totalItems } = await PurchaseOrderRepository.findManyPaginated(where, query.page, query.limit);
     return buildPagination(items, query.page, query.limit, totalItems);
   }
 
   static async getById(id: number) {
-    const order = await prisma.purchaseOrder.findUnique({
-      where: { id },
-      include: {
-        supplier: true,
-        warehouse: true,
-        items: { include: { product: true } },
-        receipts: { include: { items: true } },
-      },
-    });
+    const order = await PurchaseOrderRepository.findById(id);
     if (!order) {
       throw new NotFoundError('Purchase order not found');
     }
@@ -93,29 +76,26 @@ export class PurchaseOrderService {
 
     const totals = PurchaseOrderService.totals(input.items);
 
-    return prisma.purchaseOrder.create({
-      data: {
-        orderNumber: buildDocumentNumber('PO'),
-        supplierId: input.supplierId,
-        warehouseId: input.warehouseId,
-        notes: input.notes,
-        createdById: input.createdById,
-        ...totals,
-        items: {
-          create: input.items.map((item) => {
-            const line = moneyLineTotal(item.quantity, item.unitPrice, item.taxRate ?? 0, item.discountAmount ?? 0);
-            return {
-              productId: item.productId,
-              quantity: toDecimal(item.quantity),
-              unitPrice: toDecimal(item.unitPrice),
-              taxRate: toDecimal(item.taxRate ?? 0),
-              discountAmount: toDecimal(item.discountAmount ?? 0),
-              lineTotal: line.lineTotal,
-            };
-          }),
-        },
+    return PurchaseOrderRepository.create({
+      orderNumber: buildDocumentNumber('PO'),
+      supplier: { connect: { id: input.supplierId } },
+      warehouse: { connect: { id: input.warehouseId } },
+      notes: input.notes,
+      createdBy: { connect: { id: input.createdById } },
+      ...totals,
+      items: {
+        create: input.items.map((item) => {
+          const line = moneyLineTotal(item.quantity, item.unitPrice, item.taxRate ?? 0, item.discountAmount ?? 0);
+          return {
+            productId: item.productId,
+            quantity: toDecimal(item.quantity),
+            unitPrice: toDecimal(item.unitPrice),
+            taxRate: toDecimal(item.taxRate ?? 0),
+            discountAmount: toDecimal(item.discountAmount ?? 0),
+            lineTotal: line.lineTotal,
+          };
+        }),
       },
-      include: { items: true, supplier: true, warehouse: true },
     });
   }
 
@@ -125,10 +105,7 @@ export class PurchaseOrderService {
       throw new UnprocessableEntityError('Only draft purchase orders can be submitted');
     }
 
-    const updated = await prisma.purchaseOrder.update({
-      where: { id },
-      data: { status: 'PENDING_APPROVAL' },
-    });
+    const updated = await PurchaseOrderRepository.updateStatus(id, 'PENDING_APPROVAL');
 
     await NotificationService.notifyUsersWithPermission(Permissions.PURCHASE_ORDERS_APPROVE, {
       eventType: 'PURCHASE_ORDER_APPROVAL',
@@ -146,10 +123,7 @@ export class PurchaseOrderService {
       throw new UnprocessableEntityError('Only pending purchase orders can be approved');
     }
 
-    return prisma.purchaseOrder.update({
-      where: { id },
-      data: { status: 'APPROVED', approvedAt: new Date() },
-    });
+    return PurchaseOrderRepository.updateStatus(id, 'APPROVED', { approvedAt: new Date() });
   }
 
   static async cancel(id: number) {
@@ -158,10 +132,7 @@ export class PurchaseOrderService {
       throw new UnprocessableEntityError('This purchase order cannot be cancelled');
     }
 
-    return prisma.purchaseOrder.update({
-      where: { id },
-      data: { status: 'CANCELLED', cancelledAt: new Date() },
-    });
+    return PurchaseOrderRepository.updateStatus(id, 'CANCELLED', { cancelledAt: new Date() });
   }
 
   static async receive(
@@ -174,11 +145,11 @@ export class PurchaseOrderService {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const receipt = await tx.goodsReceipt.create({
-        data: {
+      const receipt = await PurchaseOrderRepository.createGoodsReceipt(
+        {
           receiptNumber: buildDocumentNumber('GRN'),
-          purchaseOrderId: id,
-          warehouseId: order.warehouseId,
+          purchaseOrder: { connect: { id } },
+          warehouse: { connect: { id: order.warehouseId } },
           notes: input.notes,
           createdById: input.createdById,
           items: {
@@ -188,8 +159,8 @@ export class PurchaseOrderService {
             })),
           },
         },
-        include: { items: true },
-      });
+        tx
+      );
 
       for (const incoming of input.items) {
         const line = order.items.find((item) => item.productId === incoming.productId);
@@ -202,10 +173,11 @@ export class PurchaseOrderService {
           throw new UnprocessableEntityError(`Cannot receive more than outstanding quantity for product ${line.product.name}`);
         }
 
-        await tx.purchaseOrderItem.update({
-          where: { id: line.id },
-          data: { receivedQty: line.receivedQty.plus(incoming.quantity) },
-        });
+        await PurchaseOrderRepository.updateOrderItemReceivedQty(
+          line.id,
+          line.receivedQty.plus(incoming.quantity),
+          tx
+        );
 
         await InventoryService.applyMovement(
           {
@@ -222,13 +194,10 @@ export class PurchaseOrderService {
         );
       }
 
-      const refreshed = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id } });
+      const refreshed = await PurchaseOrderRepository.findOrderItems(id, tx);
       const fullyReceived = refreshed.every((item) => item.receivedQty.greaterThanOrEqualTo(item.quantity));
 
-      await tx.purchaseOrder.update({
-        where: { id },
-        data: { status: fullyReceived ? 'RECEIVED' : 'PARTIALLY_RECEIVED' },
-      });
+      await PurchaseOrderRepository.updateStatus(id, fullyReceived ? 'RECEIVED' : 'PARTIALLY_RECEIVED', {}, tx);
 
       return receipt;
     });

@@ -48,8 +48,8 @@ export default function CategoriesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Product Categories</h1>
-          <p className="text-sm text-slate-500">Organize and classify inventory catalog hierarchy.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight dark:text-slate-100">Product Categories</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Organize and classify inventory catalog hierarchy.</p>
         </div>
         <button
           onClick={() => {
@@ -76,18 +76,18 @@ export default function CategoriesPage() {
           categories.map((c) => (
             <div
               key={c.id}
-              className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition"
+              className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition dark:bg-slate-900 dark:border-slate-800"
             >
               <div className="flex items-center gap-3 mb-3">
                 <div className="rounded-lg bg-sky-50 p-2.5 text-sky-600 border border-sky-200">
                   <Layers className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900">{c.name}</h3>
+                  <h3 className="font-bold text-slate-900 dark:text-slate-100">{c.name}</h3>
                   <p className="font-mono text-xs text-slate-400">/{c.slug}</p>
                 </div>
               </div>
-              <p className="text-xs text-slate-500 line-clamp-2">
+              <p className="text-xs text-slate-500 line-clamp-2 dark:text-slate-400">
                 {c.description || 'No description provided.'}
               </p>
             </div>
@@ -98,9 +98,9 @@ export default function CategoriesPage() {
       {/* Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="text-lg font-bold text-slate-900">Add Category</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Add Category</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 font-bold">
                 ✕
               </button>
@@ -121,7 +121,7 @@ export default function CategoriesPage() {
               className="space-y-4"
             >
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Category Name *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Category Name *</label>
                 <input
                   type="text"
                   required
@@ -131,29 +131,29 @@ export default function CategoriesPage() {
                     if (!slug) setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
                   }}
                   placeholder="e.g. Storage & Networking"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">URL Slug</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">URL Slug</label>
                 <input
                   type="text"
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
                   placeholder="storage-networking"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 font-mono text-xs"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 font-mono text-xs dark:border-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Description</label>
                 <textarea
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Brief description of products in this category"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 />
               </div>
 
@@ -161,7 +161,7 @@ export default function CategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
                 >
                   Cancel
                 </button>

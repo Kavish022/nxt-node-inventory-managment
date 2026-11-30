@@ -3,12 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import { getSocket } from '@/lib/socket';
 import { useAuth } from '@/providers/auth-provider';
-import { useTheme } from '@/providers/theme-provider';
+import { useTheme } from 'next-themes';
 import { Bell, Wifi, WifiOff, Sun, Moon } from 'lucide-react';
 
 export function Header() {
   const { user } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [isSocketConnected, setIsSocketConnected] = useState(false);
   const [notificationCount, setNotificationCount] = useState(2);
 
@@ -68,11 +70,13 @@ export function Header() {
 
         {/* Theme Toggle Button */}
         <button
-          onClick={toggleTheme}
-          title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+          disabled={!mounted}
+          aria-label={mounted && resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={mounted && resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition"
         >
-          {theme === 'dark' ? (
+          {mounted && resolvedTheme === 'dark' ? (
             <Sun className="h-5 w-5 text-amber-400 transition-transform rotate-0 scale-100" />
           ) : (
             <Moon className="h-5 w-5 text-slate-600 transition-transform rotate-0 scale-100" />

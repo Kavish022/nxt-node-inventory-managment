@@ -8,6 +8,7 @@ import { moneyLineTotal, toDecimal } from '../../utils/stockMath';
 import { InventoryService } from '../inventory/inventory.service';
 import { NotificationService } from '../notification/notification.service';
 import { PurchaseOrderService } from '../purchase-order/purchase-order.service';
+import { SalesOrderRepository } from './sales-order.repository';
 
 interface OrderItemInput {
   productId: number;
@@ -31,31 +32,12 @@ export class SalesOrderService {
         : {}),
     };
 
-    const [items, totalItems] = await Promise.all([
-      prisma.salesOrder.findMany({
-        where,
-        include: { customer: true, warehouse: true, items: true },
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-        orderBy: { createdAt: 'desc' },
-      }),
-      prisma.salesOrder.count({ where }),
-    ]);
-
+    const { items, totalItems } = await SalesOrderRepository.findManyPaginated(where, query.page, query.limit);
     return buildPagination(items, query.page, query.limit, totalItems);
   }
 
   static async getById(id: number) {
-    const order = await prisma.salesOrder.findUnique({
-      where: { id },
-      include: {
-        customer: true,
-        warehouse: true,
-        items: { include: { product: true } },
-        fulfillments: { include: { items: true } },
-        returns: { include: { items: true } },
-      },
-    });
+    const order = await SalesOrderRepository.findById(id);
     if (!order) {
       throw new NotFoundError('Sales order not found');
     }
@@ -75,29 +57,26 @@ export class SalesOrderService {
 
     const totals = PurchaseOrderService.totals(input.items);
 
-    return prisma.salesOrder.create({
-      data: {
-        orderNumber: buildDocumentNumber('SO'),
-        customerId: input.customerId,
-        warehouseId: input.warehouseId,
-        notes: input.notes,
-        createdById: input.createdById,
-        ...totals,
-        items: {
-          create: input.items.map((item) => {
-            const line = moneyLineTotal(item.quantity, item.unitPrice, item.taxRate ?? 0, item.discountAmount ?? 0);
-            return {
-              productId: item.productId,
-              quantity: toDecimal(item.quantity),
-              unitPrice: toDecimal(item.unitPrice),
-              taxRate: toDecimal(item.taxRate ?? 0),
-              discountAmount: toDecimal(item.discountAmount ?? 0),
-              lineTotal: line.lineTotal,
-            };
-          }),
-        },
+    return SalesOrderRepository.create({
+      orderNumber: buildDocumentNumber('SO'),
+      customer: { connect: { id: input.customerId } },
+      warehouse: { connect: { id: input.warehouseId } },
+      notes: input.notes,
+      createdBy: { connect: { id: input.createdById } },
+      ...totals,
+      items: {
+        create: input.items.map((item) => {
+          const line = moneyLineTotal(item.quantity, item.unitPrice, item.taxRate ?? 0, item.discountAmount ?? 0);
+          return {
+            productId: item.productId,
+            quantity: toDecimal(item.quantity),
+            unitPrice: toDecimal(item.unitPrice),
+            taxRate: toDecimal(item.taxRate ?? 0),
+            discountAmount: toDecimal(item.discountAmount ?? 0),
+            lineTotal: line.lineTotal,
+          };
+        }),
       },
-      include: { items: true, customer: true, warehouse: true },
     });
   }
 
@@ -107,10 +86,7 @@ export class SalesOrderService {
       throw new UnprocessableEntityError('Only draft sales orders can be confirmed');
     }
 
-    const updated = await prisma.salesOrder.update({
-      where: { id },
-      data: { status: 'CONFIRMED' },
-    });
+    const updated = await SalesOrderRepository.updateStatus(id, 'CONFIRMED');
 
     await NotificationService.notifyUsersWithPermission(Permissions.SALES_ORDERS_READ, {
       eventType: 'SALES_ORDER_UPDATE',
@@ -148,16 +124,10 @@ export class SalesOrderService {
           tx
         );
 
-        await tx.salesOrderItem.update({
-          where: { id: item.id },
-          data: { reservedQty: item.quantity },
-        });
+        await SalesOrderRepository.updateItemReservedQty(item.id, item.quantity, tx);
       }
 
-      await tx.salesOrder.update({
-        where: { id },
-        data: { status: 'RESERVED' },
-      });
+      await SalesOrderRepository.updateStatus(id, 'RESERVED', tx);
     });
 
     return SalesOrderService.getById(id);
@@ -173,11 +143,11 @@ export class SalesOrderService {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const fulfillment = await tx.salesFulfillment.create({
-        data: {
+      const fulfillment = await SalesOrderRepository.createFulfillment(
+        {
           fulfillmentNo: buildDocumentNumber('FUL'),
-          salesOrderId: id,
-          warehouseId: order.warehouseId,
+          salesOrder: { connect: { id } },
+          warehouse: { connect: { id: order.warehouseId } },
           notes: input.notes,
           createdById: input.createdById,
           items: {
@@ -187,7 +157,8 @@ export class SalesOrderService {
             })),
           },
         },
-      });
+        tx
+      );
 
       for (const outgoing of input.items) {
         const line = order.items.find((item) => item.productId === outgoing.productId);
@@ -216,22 +187,18 @@ export class SalesOrderService {
           tx
         );
 
-        await tx.salesOrderItem.update({
-          where: { id: line.id },
-          data: {
-            fulfilledQty: line.fulfilledQty.plus(outgoing.quantity),
-            reservedQty: line.reservedQty.minus(reservedRelease),
-          },
-        });
+        await SalesOrderRepository.updateItemFulfillment(
+          line.id,
+          line.fulfilledQty.plus(outgoing.quantity),
+          line.reservedQty.minus(reservedRelease),
+          tx
+        );
       }
 
-      const refreshed = await tx.salesOrderItem.findMany({ where: { salesOrderId: id } });
+      const refreshed = await SalesOrderRepository.findOrderItems(id, tx);
       const fullyFulfilled = refreshed.every((item) => item.fulfilledQty.greaterThanOrEqualTo(item.quantity));
 
-      await tx.salesOrder.update({
-        where: { id },
-        data: { status: fullyFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED' },
-      });
+      await SalesOrderRepository.updateStatus(id, fullyFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED', tx);
 
       return fulfillment;
     });
@@ -260,10 +227,10 @@ export class SalesOrderService {
     }
 
     const salesReturn = await prisma.$transaction(async (tx) => {
-      const created = await tx.salesReturn.create({
-        data: {
+      const created = await SalesOrderRepository.createReturn(
+        {
           returnNumber: buildDocumentNumber('RET'),
-          salesOrderId: id,
+          salesOrder: { connect: { id } },
           reason: input.reason,
           createdById: input.createdById,
           items: {
@@ -273,7 +240,8 @@ export class SalesOrderService {
             })),
           },
         },
-      });
+        tx
+      );
 
       for (const incoming of input.items) {
         await InventoryService.applyMovement(
@@ -290,10 +258,7 @@ export class SalesOrderService {
         );
       }
 
-      await tx.salesOrder.update({
-        where: { id },
-        data: { status: 'RETURNED' },
-      });
+      await SalesOrderRepository.updateStatus(id, 'RETURNED', tx);
 
       return created;
     });

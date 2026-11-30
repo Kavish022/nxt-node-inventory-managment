@@ -64,8 +64,8 @@ export default function CustomersPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Customer Accounts</h1>
-          <p className="text-sm text-slate-500">Corporate buyers, billing profiles, and shipping destinations.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight dark:text-slate-100">Customer Accounts</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Corporate buyers, billing profiles, and shipping destinations.</p>
         </div>
         <button
           onClick={() => {
@@ -89,7 +89,7 @@ export default function CustomersPage() {
           customersData.items.map((c) => (
             <div
               key={c.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition"
+              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition dark:bg-slate-900 dark:border-slate-800"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -97,14 +97,14 @@ export default function CustomersPage() {
                     <div className="rounded-lg bg-purple-50 p-2 text-purple-600 border border-purple-200">
                       <Users className="h-4 w-4" />
                     </div>
-                    <span className="font-bold text-slate-900">{c.name}</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">{c.name}</span>
                   </div>
                   <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
                     {c.status}
                   </span>
                 </div>
 
-                <div className="mt-4 space-y-2 text-xs text-slate-600">
+                <div className="mt-4 space-y-2 text-xs text-slate-600 dark:text-slate-400">
                   {c.email && (
                     <div className="flex items-center gap-2">
                       <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" />
@@ -126,7 +126,7 @@ export default function CustomersPage() {
                 </div>
               </div>
 
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                 <span>Account Status</span>
                 <span className="font-semibold text-emerald-700">Active Commercial</span>
               </div>
@@ -138,9 +138,9 @@ export default function CustomersPage() {
       {/* Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="text-lg font-bold text-slate-900">Add Customer</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Add Customer</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 font-bold">
                 ✕
               </button>
@@ -161,48 +161,48 @@ export default function CustomersPage() {
               className="space-y-4"
             >
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Customer / Entity Name *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Customer / Entity Name *</label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Acme Global Logistics"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Email</label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="procurement@client.com"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Phone</label>
                   <input
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+1-555-0200"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Billing Address</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300">Billing Address</label>
                 <input
                   type="text"
                   value={billingAddress}
                   onChange={(e) => setBillingAddress(e.target.value)}
                   placeholder="e.g. 100 Financial Way, Suite 300"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 dark:border-slate-700"
                 />
               </div>
 
@@ -210,7 +210,7 @@ export default function CustomersPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
                 >
                   Cancel
                 </button>
