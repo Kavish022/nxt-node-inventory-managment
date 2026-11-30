@@ -1,10 +1,13 @@
-import { Prisma } from '@prisma/client';
-import { prisma } from '../../config/db';
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../config/db";
 
 type Tx = Prisma.TransactionClient;
 
 export class ReportsRepository {
-  static async getValuationStocks(where: Prisma.WarehouseStockWhereInput, tx: Tx | typeof prisma = prisma) {
+  static async getValuationStocks(
+    where: Prisma.WarehouseStockWhereInput,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.warehouseStock.findMany({
       where,
       include: {
@@ -20,11 +23,14 @@ export class ReportsRepository {
           },
         },
       },
-      orderBy: { product: { name: 'asc' } },
+      orderBy: { product: { name: "asc" } },
     });
   }
 
-  static async getProductsForLowStock(warehouseId?: number, tx: Tx | typeof prisma = prisma) {
+  static async getProductsForLowStock(
+    warehouseId?: number,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.product.findMany({
       where: { deletedAt: null },
       include: {
@@ -40,14 +46,15 @@ export class ReportsRepository {
     where: Prisma.StockMovementWhereInput,
     page: number,
     limit: number,
-    tx: Tx | typeof prisma = prisma
+    tx: Tx | typeof prisma = prisma,
+    exportAll = false,
   ) {
     const [items, totalItems] = await Promise.all([
       tx.stockMovement.findMany({
         where,
-        skip: (page - 1) * limit,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
+        skip: exportAll ? undefined : (page - 1) * limit,
+        take: exportAll ? undefined : limit,
+        orderBy: { createdAt: "desc" },
         include: {
           product: { select: { id: true, sku: true, name: true } },
           warehouse: { select: { id: true, code: true, name: true } },
@@ -60,7 +67,10 @@ export class ReportsRepository {
     return { items, totalItems };
   }
 
-  static async getPurchaseOrdersReport(where: Prisma.PurchaseOrderWhereInput, tx: Tx | typeof prisma = prisma) {
+  static async getPurchaseOrdersReport(
+    where: Prisma.PurchaseOrderWhereInput,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.purchaseOrder.findMany({
       where,
       include: {
@@ -68,11 +78,14 @@ export class ReportsRepository {
         warehouse: { select: { name: true } },
         items: true,
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
   }
 
-  static async getSalesOrdersReport(where: Prisma.SalesOrderWhereInput, tx: Tx | typeof prisma = prisma) {
+  static async getSalesOrdersReport(
+    where: Prisma.SalesOrderWhereInput,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.salesOrder.findMany({
       where,
       include: {
@@ -80,7 +93,7 @@ export class ReportsRepository {
         warehouse: { select: { name: true } },
         items: true,
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
   }
 }

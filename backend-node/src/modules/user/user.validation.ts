@@ -1,8 +1,9 @@
-import { z } from 'zod';
+import { nameSchema } from "../../validators/fields";
+import { z } from "zod";
 
 export const updateUserProfileSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters long').optional(),
-  avatarUrl: z.string().url().optional(),
+  name: nameSchema(120).optional(),
+  avatarUrl: z.string().url().max(500).optional(),
 });
 
 export const listUsersQuerySchema = z.object({

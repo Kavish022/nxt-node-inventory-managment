@@ -1,9 +1,17 @@
-import { Prisma } from '@prisma/client';
-import { prisma } from '../../config/db';
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../config/db";
 
 type Tx = Prisma.TransactionClient;
 
 export class InventoryRepository {
+  static async lockStock(warehouseId: number, productId: number, tx: Tx) {
+    await tx.warehouseStock.upsert({
+      where: { uq_warehouse_product_stock: { warehouseId, productId } },
+      create: { warehouseId, productId, quantity: 0, reservedQuantity: 0 },
+      update: {},
+    });
+    await tx.$queryRaw`SELECT id FROM warehouse_stocks WHERE warehouseId = ${warehouseId} AND productId = ${productId} FOR UPDATE`;
+  }
   static async getSettings(tx: Tx | typeof prisma = prisma) {
     return tx.inventorySetting.findFirst();
   }
@@ -14,14 +22,22 @@ export class InventoryRepository {
     });
   }
 
-  static async updateSettings(id: number, allowNegativeStock: boolean, tx: Tx | typeof prisma = prisma) {
+  static async updateSettings(
+    id: number,
+    allowNegativeStock: boolean,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.inventorySetting.update({
       where: { id },
       data: { allowNegativeStock },
     });
   }
 
-  static async getStock(warehouseId: number, productId: number, tx: Tx | typeof prisma = prisma) {
+  static async getStock(
+    warehouseId: number,
+    productId: number,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.warehouseStock.findUnique({
       where: {
         uq_warehouse_product_stock: {
@@ -37,7 +53,7 @@ export class InventoryRepository {
     productId: number,
     quantity: Prisma.Decimal,
     reservedQuantity: Prisma.Decimal,
-    tx: Tx | typeof prisma = prisma
+    tx: Tx | typeof prisma = prisma,
   ) {
     return tx.warehouseStock.upsert({
       where: {
@@ -59,11 +75,18 @@ export class InventoryRepository {
     });
   }
 
-  static async createMovement(data: Prisma.StockMovementUncheckedCreateInput, tx: Tx | typeof prisma = prisma) {
+  static async createMovement(
+    data: Prisma.StockMovementUncheckedCreateInput,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.stockMovement.create({ data });
   }
 
-  static async updateMovement(id: number, data: Prisma.StockMovementUpdateInput, tx: Tx | typeof prisma = prisma) {
+  static async updateMovement(
+    id: number,
+    data: Prisma.StockMovementUpdateInput,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.stockMovement.update({
       where: { id },
       data,
@@ -74,7 +97,7 @@ export class InventoryRepository {
     where: Prisma.WarehouseStockWhereInput,
     page: number,
     limit: number,
-    tx: Tx | typeof prisma = prisma
+    tx: Tx | typeof prisma = prisma,
   ) {
     const [items, totalItems] = await Promise.all([
       tx.warehouseStock.findMany({
@@ -85,7 +108,7 @@ export class InventoryRepository {
         },
         skip: (page - 1) * limit,
         take: limit,
-        orderBy: { updatedAt: 'desc' },
+        orderBy: { updatedAt: "desc" },
       }),
       tx.warehouseStock.count({ where }),
     ]);
@@ -97,7 +120,7 @@ export class InventoryRepository {
     where: Prisma.StockMovementWhereInput,
     page: number,
     limit: number,
-    tx: Tx | typeof prisma = prisma
+    tx: Tx | typeof prisma = prisma,
   ) {
     const [items, totalItems] = await Promise.all([
       tx.stockMovement.findMany({
@@ -107,7 +130,7 @@ export class InventoryRepository {
           warehouse: { select: { id: true, name: true, code: true } },
           createdBy: { select: { id: true, name: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -117,7 +140,10 @@ export class InventoryRepository {
     return { items, totalItems };
   }
 
-  static async findProductWithStocks(productId: number, tx: Tx | typeof prisma = prisma) {
+  static async findProductWithStocks(
+    productId: number,
+    tx: Tx | typeof prisma = prisma,
+  ) {
     return tx.product.findUnique({
       where: { id: productId },
       include: { stocks: true },

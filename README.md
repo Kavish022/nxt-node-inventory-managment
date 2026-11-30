@@ -1,96 +1,170 @@
-# FlowStock: Production-Grade Inventory Management System
+# FlowStock
 
-A production-ready, full-stack Inventory Management System featuring a **Node.js + Express + Prisma + MySQL** backend and a **Next.js 14 (App Router) + TypeScript + Tailwind CSS** frontend with real-time WebSocket telemetry.
+A full-stack inventory and order-management application built with Next.js 16, React 19, TypeScript, Express, Prisma 6 and MySQL-compatible SQL. Socket.IO distributes committed inventory updates to authenticated clients.
 
----
+## Implemented workflows
 
-## 🏗️ System Architecture
+- Catalog, categories, warehouses, suppliers and customers: search, pagination, creation, editing, details and guarded soft archival.
+- Purchase orders: multi-item drafts, editing, submission, approval, partial receipts, cancellation and receipt history.
+- Sales orders: multi-item drafts, confirmation, reservation, partial dispatch, validated cumulative returns and cancellation with reservation release. Dispatched orders cannot be cancelled.
+- Inventory: warehouse balances, on-hand/reserved/available quantities, movement ledger, stock in/out, physical reconciliation including zero counts, and atomic warehouse transfers.
+- Replenishment: create a purchase draft from a low-stock report or a stock-balance row; review its supplier, warehouse, quantities and pricing before submission.
+- Notifications: persisted unread counts, individual/read-all actions and links to relevant orders.
+- Reports: warehouse/date filters, valuation, low stock, movements, purchase orders and sales orders; permission-controlled CSV exports include all matching rows. Operational order values are not collected payment revenue.
+- Documents: printable orders, goods receipts, dispatch notes and sales returns.
+- Accounts: cookie sessions, refresh rotation, Viewer-only public registration when enabled, role-aware navigation, profile editing and password changes. Email recovery is available when its delivery service is configured.
+- Payments: separate Stripe Connect payment requests, hosted Checkout, signed webhooks, participant-only history and durable receipt jobs. See [backend configuration](backend-node/README.md#stripe-connect-payments).
 
-```
-nxt_pr_prod/
-├── backend-node/                 # REST & Real-time WebSocket Node.js Service
-│   ├── prisma/
-│   │   ├── schema/              # Multi-file Prisma Schema (Folders feature)
-│   │   │   ├── base.prisma      # DB Connection & Generator
-│   │   │   ├── enums.prisma     # Roles, Order & Movement Enums
-│   │   │   ├── user.prisma      # Users, Roles, Permissions, Auth Tokens
-│   │   │   ├── catalog.prisma   # Categories, Products, Images
-│   │   │   ├── inventory.prisma # Warehouses, Stock, Movement ledger
-│   │   │   ├── partners.prisma  # Suppliers, Customers
-│   │   │   └── orders.prisma    # Purchase & Sales Orders, Receipts, Fulfillments
-│   │   └── seeds/               # Idempotent database seeder
-│   └── src/
-│       ├── docs/                # OpenAPI 3.0 specification & Swagger UI
-│       ├── modules/             # Auth, Users, Products, Categories, Warehouses,
-│       │                        # Inventory, Suppliers, Customers, Purchase Orders,
-│       │                        # Sales Orders, Dashboard, Reports, Notifications
-│       ├── socket/              # Socket.IO WebSocket server & broadcast helpers
-│       └── middlewares/         # JWT Auth, RBAC, Rate-limiting, CORS, Error Handling
-│
-└── frontend-next/                # Next.js 14 App Router SaaS Dashboard
-    ├── app/
-    │   ├── (auth)/login/        # Secure Authentication Page with Role Presets
-    │   └── (dashboard)/         # Protected Administrative Shell
-    │       ├── dashboard/       # Recharts Analytics & Metric KPI Cards
-    │       ├── products/        # Catalog, SKU Search, Creation Dialog
-    │       ├── inventory/       # Stock In / Out / Adjustments, Warehouse Transfers
-    │       ├── warehouses/      # Warehouse Facility Management
-    │       ├── purchase-orders/ # PO Lifecycle & Physical Goods Receipt
-    │       ├── sales-orders/    # SO Lifecycle & Order Fulfillment
-    │       ├── categories/      # Category Hierarchy Management
-    │       ├── suppliers/       # Vendor Cards & Contact Profiles
-    │       ├── customers/       # Commercial Customer Profiles
-    │       └── reports/         # Stock Valuation & Instant CSV Downloads
-    ├── components/layout/       # Responsive Sidebar & Top Navigation Bar
-    ├── lib/                     # Axios API Client & Socket.IO Client Hook
-    └── providers/               # TanStack Query & Auth Session Context
+## Local setup
+
+Use Node.js 22 LTS (22.14 or newer) or Node.js 24 LTS. Install dependencies from the repository root:
+
+```powershell
+npm run install:all
 ```
 
----
+For a fresh checkout, copy `backend-node/.env.example` to `backend-node/.env`, and `frontend-next/.env.example` to `frontend-next/.env.local`. Keep actual credentials out of Git.
 
-## ⚡ Quick Start & Run Commands
+Use your own MySQL-compatible database, or start the provided local database:
 
-### 1. Backend Service
-```bash
+```powershell
+docker compose up -d
+```
+
+The Compose database is reachable at port **3307**. Set the backend URL to:
+
+```dotenv
+DATABASE_URL="mysql://flowstock:local-flowstock-password@127.0.0.1:3307/flowstock"
+```
+
+For a new empty database:
+
+```powershell
 cd backend-node
-npm install
-
-# Push Prisma multi-schema to MySQL & Generate Client
-npx prisma db push
-
-# Seed roles, permissions, admin users, warehouses, and initial catalog
+npm run db:generate
+npm run db:deploy
 npm run db:seed
-
-# Start development server with tsx watch
+cd ..
 npm run dev
-# -> Server URL:  http://localhost:5001
-# -> Health Check: http://localhost:5001/api/v1/health
-# -> Swagger Docs: http://localhost:5001/api/v1/docs
-# -> WebSockets:  ws://localhost:5001/socket.io
 ```
 
-### 2. Frontend Application
-```bash
+The frontend runs at `http://localhost:3000`, the API at `http://localhost:5001/api/v1`, and API docs at `/api/v1/docs`. Both development processes reload when source changes. Existing environment files are used as configured; the startup command does not replace them or run migrations automatically.
+
+### Existing databases
+
+Do **not** run the initial migration against populated tables. Back up the database, compare it against `prisma/migrations/202611300001_baseline/migration.sql`, and review its schema diff. Only if that baseline already matches, mark it applied:
+
+```powershell
+cd backend-node
+npx prisma migrate resolve --applied 202611300001_baseline
+npm run db:deploy
+```
+
+The subsequent migration adds `inventory_commands`. It stores durable request results and payload fingerprints for inventory/order writes. Reusing a request key with changed data returns HTTP 409.
+
+### Seeded demo accounts
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Super Admin | admin@inventory.com | Admin@123456 |
+| Inventory Manager | manager@inventory.com | Manager@123456 |
+| Staff | staff@inventory.com | Staff@123456 |
+
+Seed only a development/demo database. Public registration is disabled by default; enabling it creates Viewers. Roles and permissions are shared across this single-organization application.
+
+## Form rules
+
+List actions use labeled, keyboard-focusable buttons with icons and distinct archival styling. Forms identify required and optional fields, explain accepted formats and link inline errors to their controls. Invalid submissions are blocked in the browser and validated again by the API.
+
+- Phone values are text, preserving leading zeros and country prefixes. Supported formatting is 7?15 digits with an optional leading `+`, spaces, hyphens and balanced parentheses. This checks format, not whether a number is assigned or reachable.
+- Names are trimmed and require at least two characters. Email syntax, identifier formats and field-specific database length limits are enforced.
+- Prices and discounts accept non-negative amounts with at most two decimal places. Stock quantities support up to four decimal places; movement quantities must be positive, while physical reconciliation may be zero. Tax percentages are limited to 0?100.
+- Product maximum stock cannot be below minimum stock. Order discounts cannot exceed their line value, and monetary totals are bounded by the database limits.
+- Optional contact fields can be cleared when editing. Clearing them stores `null`; leaving a field out of an API PATCH leaves it unchanged.
+
+## Architecture and correctness
+
+```mermaid
+flowchart LR
+  UI[Next.js workspaces] --> API[Express: cookies, CSRF, permissions, validation]
+  API --> Service[Domain services]
+  Service --> TX[SQL transaction and row locks]
+  TX --> DB[(MySQL / TiDB)]
+  TX --> Ledger[Movement ledger and audit history]
+  TX --> Keys[Durable request results]
+  TX --> Commit[Successful commit]
+  Commit --> WS[Authenticated Socket.IO updates]
+  WS --> UI
+```
+
+Stock rows and existing orders are locked before reading balances or changing lifecycle state. Transactions use READ COMMITTED, supported by MySQL and TiDB pessimistic transactions, with bounded deadlock/conflict retries. Stock, order quantities, movement records, command results and audit records commit together. Socket events publish after commit; failed/retried transactions do not publish their uncommitted events.
+
+Every inventory/order mutation requires an `Idempotency-Key` header. The frontend supplies a UUID and preserves it across authentication retries. Cookie-authenticated mutations also require `X-CSRF-Token`, obtained from `GET /auth/csrf`.
+
+Paginated API responses use `data: { items, pagination }`. Monetary order calculations use Prisma Decimal. Stock valuation uses the current catalog cost; FIFO and weighted-average costing are not implemented.
+
+## Verification
+
+```powershell
+npm run check
+npm test
+npm run build
+```
+
+For an isolated browser run, the database account needs permission to create a temporary database. These helpers never reset the configured application database:
+
+```powershell
+cd backend-node
+npm run verify:db
+npm run verify:seed
+npm run verify:serve
+```
+
+In a second terminal:
+
+```powershell
 cd frontend-next
-npm install
-
-# Start Next.js development server
-npm run dev
-# -> Frontend: http://localhost:3000
+$env:NEXT_PUBLIC_API_URL='http://localhost:5100/api/v1'
+$env:NEXT_PUBLIC_WS_URL='http://localhost:5100'
+npx next dev -p 3100
 ```
 
----
+In a third terminal:
 
-## 🔐 Demo Credentials
+```powershell
+cd frontend-next
+npx playwright install chromium
+$env:E2E_ALLOW_WRITES='true'
+npm run test:e2e
+```
 
-| Role | Email | Password | Permissions |
-| :--- | :--- | :--- | :--- |
-| **Super Admin** | `admin@inventory.com` | `Admin@123456` | Full unrestricted access |
-| **Inventory Manager** | `manager@inventory.com` | `Manager@123456` | Catalog, Stock, Transfers, Purchase Approvals |
-| **Staff Associate** | `staff@inventory.com` | `Staff@123456` | Order entry & dispatch |
+Browser tests cover partial purchasing, sales reservations/dispatch/returns, duplicate requests, concurrent stock withdrawals, rollback, role restrictions, CSRF, reports, notifications, live sockets and mobile navigation. After stopping the verification servers, remove only the database recorded by the setup helper:
 
----
+```powershell
+cd backend-node
+npm run verify:db -- remove
+```
 
-## 📊 Real-Time WebSockets Integration
-- **Live Stock Sync:** Emitted on `stock:updated` whenever physical inventory changes.
-- **Instant Invalidation:** Next.js TanStack Query automatically refetches KPIs, analytics, and stock levels without manual page refresh.
+The optional payment database invariant test remains opt-in; normal tests do not mutate a configured database. `.verification/`, browser reports and local credentials are ignored by Git.
+
+## Interview walkthrough
+
+1. Explain the warehouse stock row, reserved quantity and movement ledger.
+2. Create a purchase order; submit and approve it as the permitted role.
+3. Receive part of the order, then finish receiving it. Open a printable goods receipt.
+4. Create a sales order, reserve stock and dispatch it in two steps.
+5. Return a subset; show that the API rejects excessive cumulative returns.
+6. Show a second session updating after a committed stock movement.
+7. Open low-stock reporting and create a replenishment draft.
+8. Explain concurrent-withdrawal tests, idempotency, transaction rollback and permission enforcement.
+
+## Release work and deliberate limits
+
+- Live hosting, HTTPS/cookie behavior and production socket/webhook delivery still require deployment verification.
+- Stripe sandbox onboarding and actual hosted payment collection require account credentials and a complete two-user sandbox walkthrough. Sales-order settlement, refunds and disputes are separate future work.
+- Password-recovery delivery requires `RESEND_API_KEY`, a verified `EMAIL_FROM` sender and the correct `APP_BASE_URL`; no real email was sent during automated tests.
+- Learnings currently has a schema and publication service. Video upload, processing callbacks, browsing/playback and the earlier 100-viewer target are not implemented or load-tested.
+- Multi-tenant organization isolation, barcode scanning, batch/serial/expiry tracking and historical inventory costing are future extensions.
+- The database-backed receipt worker must run continuously. Horizontal Socket.IO deployment needs a shared adapter; the current app uses one API instance.
+- Reports currently materialize matching rows in memory. Larger datasets need bounded/streamed exports and measured query optimization.
+- Local browser evidence and passing builds do not establish production load capacity. Docker/Compose definitions require verification on a machine with a running Docker engine.

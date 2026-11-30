@@ -17,7 +17,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
-        <ThemeProvider attribute="class" storageKey="flowstock-theme" defaultTheme="system" enableSystem>
+        <ThemeProvider attribute="class" storageKey="flowstock-theme" defaultTheme="system" enableSystem disableTransitionOnChange>
           <QueryProvider>
             <AuthProvider>{children}</AuthProvider>
           </QueryProvider>

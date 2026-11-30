@@ -3,12 +3,12 @@ name: Backend CI
 on:
   push:
     paths:
-      - 'backend-node/**'
-      - '.github/workflows/backend-ci.yml'
+      - "backend-node/**"
+      - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
-      - 'backend-node/**'
-      - '.github/workflows/backend-ci.yml'
+      - "backend-node/**"
+      - ".github/workflows/backend-ci.yml"
 
 jobs:
   backend-test-and-build:
@@ -33,11 +33,11 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: 22
+          cache: "npm"
           cache-dependency-path: backend-node/package-lock.json
 
       - name: Install Dependencies
@@ -48,10 +48,10 @@ jobs:
           DATABASE_URL: "mysql://root:rootpassword@127.0.0.1:3306/inventory_management_db"
         run: npx prisma generate
 
-      - name: Push Schema to Ephemeral DB
+      - name: Apply Migrations to Ephemeral DB
         env:
           DATABASE_URL: "mysql://root:rootpassword@127.0.0.1:3306/inventory_management_db"
-        run: npx prisma db push --skip-generate
+        run: npm run db:deploy
 
       - name: Run TypeScript Check (Lint)
         run: npm run lint

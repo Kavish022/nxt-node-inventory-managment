@@ -1,23 +1,24 @@
-import { z } from 'zod';
+import { emailSchema, nameSchema } from "../../validators/fields";
+import { z } from "zod";
 
 const passwordSchema = z
   .string()
-  .min(8, 'Password must be at least 8 characters long')
-  .max(100, 'Password is too long');
+  .min(8, "Password must be at least 8 characters long")
+  .max(100, "Password is too long");
 
 export const registerSchema = z.object({
-  email: z.string().email('Invalid email address').toLowerCase().trim(),
+  email: emailSchema,
   password: passwordSchema,
-  name: z.string().min(2, 'Name must be at least 2 characters long').trim(),
+  name: nameSchema(120),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('Invalid email address').toLowerCase().trim(),
-  password: z.string().min(1, 'Password is required'),
+  email: emailSchema,
+  password: z.string().min(1, "Password is required"),
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email('Invalid email address').toLowerCase().trim(),
+  email: emailSchema,
 });
 
 export const resetPasswordSchema = z.object({

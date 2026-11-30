@@ -13,7 +13,11 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:deploy": "prisma migrate deploy",
+    "verify:db": "node scripts/verification-db.mjs",
+    "verify:seed": "node scripts/verification-runtime.mjs seed",
+    "verify:serve": "node scripts/verification-runtime.mjs serve"
   },
   "keywords": [
     "nodejs",
@@ -25,6 +29,13 @@
   ],
   "author": "",
   "license": "ISC",
+  "engines": {
+    "node": ">=22.14 <25"
+  },
+  "overrides": {
+    "deepmerge-ts": "^8.0.0",
+    "effect": "^3.22.1"
+  },
   "dependencies": {
     "@prisma/client": "6.19.3",
     "bcryptjs": "^2.4.3",
@@ -41,7 +52,7 @@
     "socket.io": "^4.8.4",
     "stripe": "^23.2.0",
     "swagger-ui-express": "^5.0.1",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

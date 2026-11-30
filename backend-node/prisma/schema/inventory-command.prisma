@@ -1,0 +1,9 @@
+model InventoryCommand {
+  key         String   @id @db.VarChar(64)
+  fingerprint String   @db.VarChar(64)
+  result      Json
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("inventory_commands")
+}

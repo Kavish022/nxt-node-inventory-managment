@@ -1,5 +1,5 @@
 export type PaymentStatus =
-  'PENDING' | 'SUCCESS' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
+  "PENDING" | "SUCCESS" | "FAILED" | "CANCELLED" | "EXPIRED";
 export interface PaymentPerson {
   id: number;
   name: string;
@@ -8,12 +8,12 @@ export interface PaymentPerson {
 export interface PaymentReceipt {
   id: number;
   receiptNumber: string;
-  status: 'SUCCESS' | 'FAILED';
+  status: "SUCCESS" | "FAILED";
   failureCode: string | null;
   failureReason: string | null;
   generatedAt: string;
   fileKey: string | null;
-  job: { status: 'PENDING' | 'PROCESSING' | 'COMPLETE' | 'FAILED' } | null;
+  job: { status: "PENDING" | "PROCESSING" | "COMPLETE" | "FAILED" } | null;
 }
 export interface PaymentRecord {
   id: number;
@@ -31,7 +31,7 @@ export interface PaymentRecord {
   receipt: PaymentReceipt | null;
   attempts?: Array<{
     id: number;
-    status: 'SUCCESS' | 'FAILED';
+    status: "SUCCESS" | "FAILED";
     createdAt: string;
     receipt: PaymentReceipt;
   }>;
@@ -45,13 +45,16 @@ export interface ConnectStatus {
   requirements: string[];
   testMode: boolean;
 }
-export interface PaymentList {
-  data: PaymentRecord[];
-  pagination: {
-    page: number;
-    totalPages: number;
-    totalItems: number;
-    hasNextPage: boolean;
-    hasPrevPage: boolean;
+export type PaymentList = {
+  data: {
+    items: PaymentRecord[];
+    pagination: {
+      page: number;
+      limit: number;
+      totalPages: number;
+      totalItems: number;
+      hasNextPage: boolean;
+      hasPrevPage: boolean;
+    };
   };
-}
+};

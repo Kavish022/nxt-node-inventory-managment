@@ -1,63 +1,68 @@
-'use client';
+"use client";
 
-import { FormEvent, useState } from 'react';
-import Link from 'next/link';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api-client';
-import { paymentAmount, paymentError, paymentPost } from '@/lib/payments';
-import { ApiResponse } from '@/types';
-import { ConnectStatus, PaymentList, PaymentPerson } from '@/types/payment';
-import { useAuth } from '@/providers/auth-provider';
-import { PaymentStatusBadge } from '@/components/payments/payment-status';
+import { FormEvent, useState } from "react";
+import { validateField } from "@/lib/form-validation";
+import { RowActionLink } from "@/components/workspace/ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiClient } from "@/lib/api-client";
+import { paymentAmount, paymentError, paymentPost } from "@/lib/payments";
+import { ApiResponse } from "@/types";
+import { ConnectStatus, PaymentList, PaymentPerson } from "@/types/payment";
+import { useAuth } from "@/providers/auth-provider";
+import { PaymentStatusBadge } from "@/components/payments/payment-status";
 
 const inputClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900';
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 export default function PaymentsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [country, setCountry] = useState('');
-  const [search, setSearch] = useState('');
-  const [senderId, setSenderId] = useState('');
-  const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState('USD');
-  const [description, setDescription] = useState('');
+  const [country, setCountry] = useState("");
+  const [search, setSearch] = useState("");
+  const [senderId, setSenderId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("USD");
+  const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   const connect = useQuery({
-    queryKey: ['payment-connect', user?.id],
+    queryKey: ["payment-connect", user?.id],
     queryFn: async () =>
-      (await apiClient.get<ApiResponse<ConnectStatus>>('/payments/connect'))
+      (await apiClient.get<ApiResponse<ConnectStatus>>("/payments/connect"))
         .data.data,
     retry: false,
   });
   const payments = useQuery({
-    queryKey: ['payments', user?.id, page],
+    queryKey: ["payments", user?.id, page],
     queryFn: async () =>
       (await apiClient.get<PaymentList>(`/payments?page=${page}&limit=20`))
         .data,
     refetchInterval: 15000,
   });
   const people = useQuery({
-    queryKey: ['payment-people', search],
+    queryKey: ["payment-people", search],
     enabled: Boolean(connect.data?.ready),
     queryFn: async () =>
       (
-        await apiClient.get<ApiResponse<PaymentPerson[]>>('/payments/people', {
+        await apiClient.get<ApiResponse<PaymentPerson[]>>("/payments/people", {
           params: { search },
         })
       ).data.data,
   });
 
   async function onboard() {
+    if (!connect.data?.connected && !/^[A-Z]{2}$/.test(country.trim())) {
+      setError("Enter a two-letter country code, such as IN or US.");
+      return;
+    }
     setBusy(true);
-    setError('');
+    setError("");
     try {
       const result = await paymentPost<{ url: string }>(
-        '/payments/connect/onboarding',
+        "/payments/connect/onboarding",
         connect.data?.connected ? {} : { country },
       );
       window.location.assign(result.url);
@@ -68,23 +73,41 @@ export default function PaymentsPage() {
   }
   async function requestPayment(event: FormEvent) {
     event.preventDefault();
+    const invalidAmount = validateField(amount, {
+      label: "Amount",
+      type: "number",
+      required: true,
+      min: 0.01,
+      max: 999999.99,
+      precision: 2,
+    });
+    const invalidDescription = validateField(description, {
+      label: "Payment description",
+      required: true,
+      minLength: 3,
+      maxLength: 500,
+    });
+    if (invalidAmount || invalidDescription || !senderId) {
+      setError(invalidAmount || invalidDescription || "Choose a payer.");
+      return;
+    }
     setBusy(true);
-    setError('');
-    setMessage('');
+    setError("");
+    setMessage("");
     try {
-      await paymentPost('/payments', {
+      await paymentPost("/payments", {
         senderId: Number(senderId),
         amount,
         currency,
         description,
       });
-      setAmount('');
-      setDescription('');
+      setAmount("");
+      setDescription("");
       setMessage(
-        'Payment request sent. The payer can find it in their Payments page.',
+        "Payment request sent. The payer can find it in their Payments page.",
       );
       setPage(1);
-      await queryClient.invalidateQueries({ queryKey: ['payments'] });
+      await queryClient.invalidateQueries({ queryKey: ["payments"] });
     } catch (error) {
       setError(paymentError(error));
     } finally {
@@ -115,7 +138,7 @@ export default function PaymentsPage() {
           </p>
         ) : connect.error ? (
           <p role="alert" className="mt-2 text-sm text-rose-600">
-            {paymentError(connect.error)}{' '}
+            {paymentError(connect.error)}{" "}
             <button onClick={() => connect.refetch()} className="underline">
               Retry
             </button>
@@ -133,8 +156,8 @@ export default function PaymentsPage() {
           <div className="mt-3 space-y-3">
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {connect.data.connected
-                ? 'Finish your account verification with Stripe to receive payments.'
-                : 'Connect your account so payments can be sent to you.'}
+                ? "Finish your account verification with Stripe to receive payments."
+                : "Connect your account so payments can be sent to you."}
             </p>
             {!connect.data.connected && (
               <label className="block max-w-xs text-sm">
@@ -145,10 +168,16 @@ export default function PaymentsPage() {
                   onChange={(event) =>
                     setCountry(event.target.value.toUpperCase())
                   }
+                  minLength={2}
                   maxLength={2}
+                  pattern="[A-Z]{2}"
+                  title="Use a two-letter country code, e.g. IN or US"
                   placeholder="e.g. US"
                   aria-label="Account country code"
                 />
+                <span className="mt-1 block text-xs text-slate-500">
+                  Two-letter country code, e.g. IN or US.
+                </span>
               </label>
             )}
             <button
@@ -159,10 +188,10 @@ export default function PaymentsPage() {
               className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
               {busy
-                ? 'Opening Stripe…'
+                ? "Opening Stripe…"
                 : connect.data.connected
-                  ? 'Continue Stripe onboarding'
-                  : 'Connect with Stripe'}
+                  ? "Continue Stripe onboarding"
+                  : "Connect with Stripe"}
             </button>
           </div>
         )}
@@ -229,7 +258,14 @@ export default function PaymentsPage() {
                 className={`${inputClass} mt-1`}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
+                aria-describedby="payment-amount-hint"
               />
+              <span
+                id="payment-amount-hint"
+                className="mt-1 block text-xs text-slate-500"
+              >
+                0.01?999,999.99; up to 2 decimal places.
+              </span>
             </label>
             <label className="text-sm">
               Currency
@@ -238,7 +274,7 @@ export default function PaymentsPage() {
                 value={currency}
                 onChange={(event) => setCurrency(event.target.value)}
               >
-                {['USD', 'INR', 'EUR', 'GBP'].map((code) => (
+                {["USD", "INR", "EUR", "GBP"].map((code) => (
                   <option key={code}>{code}</option>
                 ))}
               </select>
@@ -258,13 +294,20 @@ export default function PaymentsPage() {
               className={`${inputClass} mt-1`}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
+              aria-describedby="payment-description-hint"
             />
+            <span
+              id="payment-description-hint"
+              className="mt-1 block text-xs text-slate-500"
+            >
+              3?500 characters describing the purpose of this request.
+            </span>
           </label>
           <button
             disabled={busy}
             className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {busy ? 'Sending…' : 'Send payment request'}
+            {busy ? "Sending…" : "Send payment request"}
           </button>
         </form>
       )}
@@ -282,12 +325,14 @@ export default function PaymentsPage() {
           </button>
         </div>
         {payments.isLoading ? (
-          <p className="p-6 text-sm text-slate-500 dark:text-slate-400">Loading payments…</p>
+          <p className="p-6 text-sm text-slate-500 dark:text-slate-400">
+            Loading payments…
+          </p>
         ) : payments.error ? (
           <p role="alert" className="p-6 text-sm text-rose-600">
             {paymentError(payments.error)}
           </p>
-        ) : !payments.data?.data.length ? (
+        ) : !payments.data?.data.items.length ? (
           <p className="p-6 text-sm text-slate-500 dark:text-slate-400">
             Your sent and received payment requests will appear here.
           </p>
@@ -305,14 +350,14 @@ export default function PaymentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {payments.data.data.map((payment) => (
+                {payments.data.data.items.map((payment) => (
                   <tr key={payment.id}>
                     <td className="max-w-xs p-4">
                       <p className="font-medium">{payment.description}</p>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {payment.senderId === user?.id
-                          ? 'You pay'
-                          : 'You receive'}
+                          ? "You pay"
+                          : "You receive"}
                       </p>
                     </td>
                     <td className="p-4">
@@ -331,12 +376,9 @@ export default function PaymentsPage() {
                       {new Date(payment.createdAt).toLocaleString()}
                     </td>
                     <td className="p-4">
-                      <Link
-                        href={`/payments/${payment.id}`}
-                        className="font-semibold text-sky-700 dark:text-sky-400"
-                      >
+                      <RowActionLink href={`/payments/${payment.id}`}>
                         View payment
-                      </Link>
+                      </RowActionLink>
                     </td>
                   </tr>
                 ))}
@@ -347,19 +389,19 @@ export default function PaymentsPage() {
         {payments.data && (
           <div className="flex items-center justify-between border-t border-slate-100 p-4 text-sm dark:border-slate-800">
             <span>
-              Page {payments.data.pagination.page} of{' '}
-              {payments.data.pagination.totalPages}
+              Page {payments.data.data.pagination.page} of{" "}
+              {payments.data.data.pagination.totalPages}
             </span>
             <div className="flex gap-4">
               <button
-                disabled={!payments.data.pagination.hasPrevPage}
+                disabled={!payments.data.data.pagination.hasPrevPage}
                 onClick={() => setPage((value) => value - 1)}
                 className="disabled:opacity-30"
               >
                 Previous
               </button>
               <button
-                disabled={!payments.data.pagination.hasNextPage}
+                disabled={!payments.data.data.pagination.hasNextPage}
                 onClick={() => setPage((value) => value + 1)}
                 className="disabled:opacity-30"
               >

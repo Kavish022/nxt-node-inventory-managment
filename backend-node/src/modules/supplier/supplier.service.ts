@@ -1,8 +1,13 @@
-import { PartnerStatus, Prisma } from '@prisma/client';
-import { prisma } from '../../config/db';
-import { NotFoundError } from '../../utils/apiError';
-import { buildPagination } from '../../utils/pagination';
-import { SupplierRepository } from './supplier.repository';
+import {
+  inventoryTransaction,
+  lockRow,
+} from "../../utils/inventoryTransaction";
+import { ConflictError } from "../../utils/apiError";
+import { PartnerStatus, Prisma } from "@prisma/client";
+import { prisma } from "../../config/db";
+import { NotFoundError } from "../../utils/apiError";
+import { buildPagination } from "../../utils/pagination";
+import { SupplierRepository } from "./supplier.repository";
 
 export class SupplierService {
   static async list(query: { page: number; limit: number; search?: string }) {
@@ -19,26 +24,30 @@ export class SupplierService {
         : {}),
     };
 
-    const { items, totalItems } = await SupplierRepository.findManyPaginated(where, query.page, query.limit);
+    const { items, totalItems } = await SupplierRepository.findManyPaginated(
+      where,
+      query.page,
+      query.limit,
+    );
     return buildPagination(items, query.page, query.limit, totalItems);
   }
 
   static async getById(id: number) {
     const supplier = await SupplierRepository.findById(id);
     if (!supplier) {
-      throw new NotFoundError('Supplier not found');
+      throw new NotFoundError("Supplier not found");
     }
     return supplier;
   }
 
   static async create(input: {
     name: string;
-    email?: string;
-    phone?: string;
-    address?: string;
-    city?: string;
-    country?: string;
-    taxId?: string;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    country?: string | null;
+    taxId?: string | null;
     productIds?: number[];
   }) {
     return SupplierRepository.create({
@@ -59,15 +68,15 @@ export class SupplierService {
     id: number,
     input: Partial<{
       name: string;
-      email: string;
-      phone: string;
-      address: string;
-      city: string;
-      country: string;
-      taxId: string;
+      email: string | null;
+      phone: string | null;
+      address: string | null;
+      city: string | null;
+      country: string | null;
+      taxId: string | null;
       status: PartnerStatus;
       productIds: number[];
-    }>
+    }>,
   ) {
     await SupplierService.getById(id);
 
@@ -82,7 +91,21 @@ export class SupplierService {
   }
 
   static async archive(id: number) {
-    await SupplierService.getById(id);
-    return SupplierRepository.archive(id);
+    return inventoryTransaction(async (tx) => {
+      await lockRow(tx, "suppliers", id);
+      const open = await tx.purchaseOrder.count({
+        where: {
+          supplierId: id,
+          status: {
+            in: ["DRAFT", "PENDING_APPROVAL", "APPROVED", "PARTIALLY_RECEIVED"],
+          },
+        },
+      });
+      if (open)
+        throw new ConflictError(
+          "Resolve open purchase orders before archiving this supplier",
+        );
+      return SupplierRepository.archive(id, tx);
+    });
   }
 }

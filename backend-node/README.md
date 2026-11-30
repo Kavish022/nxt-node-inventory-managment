@@ -1,159 +1,40 @@
-# Production-Grade Node.js + TypeScript + SQL Backend
+# FlowStock backend
 
-An interview-ready backend architecture adhering to enterprise standards, Clean Layered Architecture, and modern TypeScript best practices.
+Express, TypeScript, Prisma 6 and MySQL-compatible SQL. See the [root README](../README.md) for setup, migrations, demo accounts, browser verification and current limitations.
 
----
+## Commands
 
-## 🏛️ Architectural Overview
-
-This backend is organized using **Clean Layered Architecture (Separation of Concerns)**:
-
-```
-backend-node/
-├── prisma/
-│   ├── schema.prisma            # Database schema & relations (MySQL)
-│   └── seed.ts                  # Database seeding script (Admin & Demo users)
-├── src/
-│   ├── config/                  # Environment validation & DB connection singleton
-│   │   ├── env.ts               # Type-safe environment variables parsed with Zod
-│   │   └── db.ts                # PrismaClient singleton with graceful lifecycle
-│   ├── constants/               # HTTP status codes & standard response messages
-│   ├── middlewares/             # Cross-cutting concerns
-│   │   ├── auth.middleware.ts   # JWT authentication & Role-Based Access Control (RBAC)
-│   │   ├── validate.middleware.ts # Zod schema validator (body, query, params)
-│   │   ├── errorHandler.middleware.ts # Centralized error handler (Prisma, Zod, ApiError)
-│   │   ├── rateLimiter.middleware.ts  # Express rate limiting
-│   │   └── notFound.middleware.ts     # 404 handler
-│   ├── modules/                 # Feature-based clean architecture modules
-│   │   ├── auth/                # Authentication & Token Rotation (JWT + Refresh Tokens)
-│   │   ├── user/                # User profile & Admin user management
-│   │   ├── item/                # Full CRUD, Search, Pagination, Filtering, Ownership rules
-│   │   └── health/              # System health, DB ping, uptime & memory metrics
-│   ├── types/                   # Express augmentations, auth & pagination types
-│   ├── utils/                   # Standardized ApiError, ApiResponse envelope, JWT & Bcrypt
-│   ├── app.ts                   # Express application setup & middleware pipeline
-│   └── server.ts                # Server bootstrap & graceful shutdown (SIGTERM/SIGINT)
-├── .env                         # Local environment configuration
-├── .env.example                 # Template environment variables
-├── package.json
-└── tsconfig.json
-```
-
----
-
-## 🚀 Key Architectural & Interview Highlights
-
-1. **Clean Layered Architecture**:
-   - **Routes**: Handle routing, URL parameters, and apply middlewares.
-   - **Controllers**: Parse HTTP requests, delegate to services, and format standardized responses (`ApiResponse`).
-   - **Services**: Pure business logic (ownership checks, password hashing, token generation), decoupled from Express.
-   - **Repositories**: Data access layer encapsulating Prisma queries.
-
-2. **Security & Production Hardening**:
-   - **Helmet**: Adds secure HTTP headers.
-   - **CORS**: Configurable allowed origin whitelist.
-   - **Rate Limiting**: Protects against brute-force and DoS attacks.
-   - **Password Hashing**: `bcryptjs` with salt rounds.
-   - **Token Rotation**: Short-lived Access Tokens (15m) + revocable Refresh Tokens (7d) stored in SQL database.
-   - **Role-Based Access Control (RBAC)**: Support for `USER` and `ADMIN` roles.
-
-3. **Fail-Fast Environment Validation**:
-   - Configuration is validated at boot time with `Zod`. The app will crash with an informative error if mandatory variables are missing.
-
-4. **Centralized Error Handling**:
-   - Standardized `ApiError` hierarchy (`BadRequestError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError`).
-   - Maps Prisma error codes (e.g., `P2002` duplicate key, `P2025` record not found) to HTTP status codes.
-   - Formats Zod validation issues cleanly.
-
-5. **Graceful Shutdown**:
-   - Listens to `SIGTERM` and `SIGINT` signals, drains in-flight requests, and cleanly disconnects Prisma before exiting.
-
----
-
-## ⚙️ Quick Start
-
-### 1. Install Dependencies
-```bash
-npm install
-```
-
-### 2. Configure Environment
-Copy `.env.example` to `.env` (already created with default MySQL port `3306`):
-```bash
-DATABASE_URL="mysql://root:1234@localhost:3306/node_app_db"
-PORT=5001
-```
-
-### 3. Sync Database & Seed Data
-```bash
-# Push schema to MySQL database
-npm run db:push
-
-# Seed default Admin and User accounts
+```powershell
+npm ci
+npm run db:generate
+npm run db:deploy
 npm run db:seed
-```
-
-### 4. Run Development Server
-```bash
 npm run dev
 ```
-The server will start at `http://localhost:5001`.
 
----
+Apply migrations only after reviewing the baseline procedure for an existing database. Production starts with `npm run build` followed by `npm start`. `npm run lint` checks TypeScript; `npm test` runs the unit/API suite.
 
-## 🔑 Default Seed Accounts
+## API conventions
 
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| **Admin** | `admin@example.com` | `Admin@12345` |
-| **User** | `user@example.com` | `User@12345` |
+The API is mounted at `/api/v1` (with `/api` as an alias). Successful responses contain `data`; paginated responses contain `data.items` and `data.pagination`. Auth issues HttpOnly session cookies and does not return session tokens in JSON.
 
----
+For mutations, get `/auth/csrf` and send `X-CSRF-Token`. Inventory and order writes additionally require a UUID `Idempotency-Key`. Replaying a completed request returns its original result; reusing its key with different data returns HTTP 409.
 
-## 📡 API Reference
+Public registration is disabled unless `ALLOW_PUBLIC_REGISTER=true`; registrations receive the Viewer role. `CORS_ORIGIN` must explicitly list allowed browser origins. Socket.IO uses the access cookie and permission-scoped subscriptions.
 
-### Health
-- `GET /api/health` - Check service uptime, memory metrics, and MySQL database connection.
+Inventory commands use explicit row locks and READ COMMITTED transactions, with bounded deadlock/conflict retries. Their movement ledger, order quantities, audit record and request result are committed together. Live inventory events are sent after commit. Use TiDB pessimistic transaction mode when using TiDB.
 
-### Authentication (`/api/v1/auth`)
-- `POST /register` - Register a new user (`email`, `password`, `name`).
-- `POST /login` - Login (`email`, `password`) -> Returns `accessToken` + `refreshToken`.
-- `POST /refresh` - Rotate tokens with `{ "refreshToken": "..." }`.
-- `POST /logout` - Revoke refresh token.
-- `GET /me` - Get profile of authenticated user (`Authorization: Bearer <token>`).
+`GET /health` reports service status. `GET /health/ready` returns HTTP 503 when the database cannot be reached and is appropriate for readiness probes.
 
-### Users (`/api/v1/users`)
-- `GET /me` - Current user profile.
-- `PATCH /me` - Update profile (`name`, `email`).
-- `GET /` - Paginated list of users (**ADMIN only**).
-- `PATCH /:id/role` - Update user role (**ADMIN only**).
+## Password recovery
 
-### Items (`/api/v1/items`)
-- `GET /` - Paginated search and filter list:
-  - Query params: `page`, `limit`, `search`, `status` (`ACTIVE`/`INACTIVE`/`ARCHIVED`), `sortBy`, `sortOrder`.
-- `GET /:id` - Get item by ID.
-- `POST /` - Create item (Requires Auth).
-- `PATCH /:id` - Update item (Owner or Admin).
-- `DELETE /:id` - Delete item (Owner or Admin).
+Configure `RESEND_API_KEY`, `EMAIL_FROM` (a verified sender) and `APP_BASE_URL` to enable email reset links. Reset tokens are hashed at rest, expire after one hour and are claimed atomically. Resetting a password revokes refresh sessions. API access tokens expire separately after their configured short lifetime.
 
----
+## Deployment
 
-## 🛠️ How to Add a New Feature / Service
+The Dockerfile builds on Node 22 and runs as a non-root user. Apply migrations as a separate release step with the Prisma CLI before starting a new application version. The runtime image does not contain your `.env` file. Inject environment variables at deployment.
 
-Follow these 4 steps to keep the architecture clean and consistent:
-
-1. **Model & Schema**:
-   - Add model to `prisma/schema.prisma`.
-   - Run `npx prisma db push` (or `npx prisma migrate dev`).
-2. **Module Directory**:
-   - Create `src/modules/<feature_name>/`
-   - `<feature>.validation.ts` (Zod schemas for body, query, params)
-   - `<feature>.repository.ts` (Prisma queries)
-   - `<feature>.service.ts` (Business logic)
-   - `<feature>.controller.ts` (Express req/res handling)
-   - `<feature>.routes.ts` (Router setup)
-3. **Register Route**:
-   - Mount your router in `src/app.ts`: `app.use('/api/v1/<feature>', <feature>Routes);`
+The local Compose definition in the repository root provisions MySQL only. Its published port is restricted to the local machine. Production hosting and Docker execution have not been verified by the local browser suite.
 
 ## Stripe Connect payments
 

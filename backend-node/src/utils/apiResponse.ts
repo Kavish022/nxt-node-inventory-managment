@@ -1,6 +1,6 @@
-import { Response } from 'express';
-import { HttpStatus, HttpStatusCode } from '../constants/httpStatusCodes';
-import { PaginatedResult } from '../types/api.types';
+import { Response } from "express";
+import { HttpStatus, HttpStatusCode } from "../constants/httpStatusCodes";
+import { PaginatedResult } from "../types/api.types";
 
 interface SendResponseOptions<T> {
   statusCode?: HttpStatusCode;
@@ -14,10 +14,10 @@ export class ApiResponse {
     res: Response,
     {
       statusCode = HttpStatus.OK,
-      message = 'Operation successful',
+      message = "Operation successful",
       data,
       meta,
-    }: SendResponseOptions<T>
+    }: SendResponseOptions<T>,
   ): Response {
     return res.status(statusCode).json({
       success: true,
@@ -32,7 +32,7 @@ export class ApiResponse {
   static created<T>(
     res: Response,
     data: T,
-    message = 'Resource created successfully'
+    message = "Resource created successfully",
   ): Response {
     return this.send(res, {
       statusCode: HttpStatus.CREATED,
@@ -44,14 +44,13 @@ export class ApiResponse {
   static paginated<T>(
     res: Response,
     result: PaginatedResult<T>,
-    message = 'Data retrieved successfully'
+    message = "Data retrieved successfully",
   ): Response {
     return res.status(HttpStatus.OK).json({
       success: true,
       statusCode: HttpStatus.OK,
       message,
-      data: result.items,
-      pagination: result.pagination,
+      data: result,
       timestamp: new Date().toISOString(),
     });
   }
