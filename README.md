@@ -23,7 +23,7 @@ Use Node.js 22 LTS (22.14 or newer) or Node.js 24 LTS. Install dependencies from
 npm run install:all
 ```
 
-For a fresh checkout, copy `backend-node/.env.example` to `backend-node/.env`, and `frontend-next/.env.example` to `frontend-next/.env.local`. Keep actual credentials out of Git.
+For a fresh checkout, copy `backend-node/.env.example` to `backend-node/.env`, and `frontend-next/.env.example` to `frontend-next/.env.development.local`. Keep actual credentials out of Git.
 
 Use your own MySQL-compatible database, or start the provided local database:
 
@@ -52,7 +52,7 @@ The frontend runs at `http://localhost:3000`, the API at `http://localhost:5001/
 
 ### Vercel frontend and Render backend
 
-Local development uses `backend-node/.env` and `frontend-next/.env.local`; no root `.env` is required. Hosted services use their dashboard environment variables.
+Local development uses `backend-node/.env` and `frontend-next/.env.development.local`; no root `.env` is required. Move existing localhost frontend overrides from `.env.local` into `.env.development.local`, because Next.js also loads `.env.local` in production builds. The checked-in `frontend-next/.env.production` contains only the public Render API and socket URLs. Hosted dashboard variables take priority over those defaults. The frontend API client, session refresh and Socket.IO share the backend URL configuration; production never silently falls back to localhost when the API URL is missing.
 
 In **Vercel > Project Settings > Environment Variables**, select **Production** and set:
 

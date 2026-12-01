@@ -6,3 +6,4 @@
 .env
 .env.*
 !.env.example
+!frontend-next/.env.production
