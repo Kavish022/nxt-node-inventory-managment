@@ -50,6 +50,31 @@ npm run dev
 
 The frontend runs at `http://localhost:3000`, the API at `http://localhost:5001/api/v1`, and API docs at `/api/v1/docs`. Both development processes reload when source changes. Existing environment files are used as configured; the startup command does not replace them or run migrations automatically.
 
+### Vercel frontend and Render backend
+
+Local development uses `backend-node/.env` and `frontend-next/.env.local`; no root `.env` is required. Hosted services use their dashboard environment variables.
+
+In **Vercel > Project Settings > Environment Variables**, select **Production** and set:
+
+```dotenv
+NEXT_PUBLIC_API_URL=https://nxt-node-inventory-managment.onrender.com/api/v1
+NEXT_PUBLIC_WS_URL=https://nxt-node-inventory-managment.onrender.com
+```
+
+Redeploy the frontend after saving. `NEXT_PUBLIC_*` values are compiled into JavaScript at build time. Changing Render settings cannot update an already deployed frontend bundle. Set the variables for Preview too if using preview deployments. Vercel production builds now reject missing, localhost, or malformed backend URLs instead of publishing the local fallback.
+
+In **Render > Backend Service > Environment**, set:
+
+```dotenv
+NODE_ENV=production
+CORS_ORIGIN=https://nxt-node-inventory-managment.vercel.app,http://localhost:3000
+APP_BASE_URL=https://nxt-node-inventory-managment.vercel.app
+```
+
+Save and deploy the backend with the updated environment. Keep the existing database and authentication secrets, and leave `COOKIE_DOMAIN` unset for these separate hostnames. CORS, CSRF and Socket.IO all require an exact allowed frontend origin. A deployment-specific Vercel hostname needs its own allowlist entry if used; prefer the stable production domain above.
+
+To diagnose a browser failure, inspect **Network > Request URL**: it must point to the Render hostname, never `localhost:5001`. An allowed preflight returns `Access-Control-Allow-Origin` matching the frontend and `Access-Control-Allow-Credentials: true`. An unauthenticated `/auth/me` response may return 401 with those headers; that is an authentication response rather than a CORS failure.
+
 ### Existing databases
 
 Do **not** run the initial migration against populated tables. Back up the database, compare it against `prisma/migrations/202611300001_baseline/migration.sql`, and review its schema diff. Only if that baseline already matches, mark it applied:
@@ -70,7 +95,7 @@ The subsequent migration adds `inventory_commands`. It stores durable request re
 | Inventory Manager | manager@inventory.com | Manager@123456 |
 | Staff | staff@inventory.com | Staff@123456 |
 
-Seed only a development/demo database. Public registration is disabled by default; enabling it creates Viewers. Roles and permissions are shared across this single-organization application.
+Seed only a development/demo database. Public registration is enabled by default and creates read-only Viewers. Set `ALLOW_PUBLIC_REGISTER=false` to close it. On Render, set `ALLOW_PUBLIC_REGISTER=true` and redeploy if an existing environment value has disabled registration. Create Account validates the name, email, password and confirmation, establishes a cookie session, and opens the dashboard. Roles and permissions are shared across this single-organization application.
 
 ## Form rules
 

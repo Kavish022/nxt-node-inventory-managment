@@ -20,7 +20,7 @@ The API is mounted at `/api/v1` (with `/api` as an alias). Successful responses 
 
 For mutations, get `/auth/csrf` and send `X-CSRF-Token`. Inventory and order writes additionally require a UUID `Idempotency-Key`. Replaying a completed request returns its original result; reusing its key with different data returns HTTP 409.
 
-Public registration is disabled unless `ALLOW_PUBLIC_REGISTER=true`; registrations receive the Viewer role. `CORS_ORIGIN` must explicitly list allowed browser origins. Socket.IO uses the access cookie and permission-scoped subscriptions.
+Public registration is enabled by default; registrations receive the read-only Viewer role. Set `ALLOW_PUBLIC_REGISTER=false` to close registration, or `true` on Render to override an existing disabled setting. `CORS_ORIGIN` must explicitly list allowed browser origins. Socket.IO uses the access cookie and permission-scoped subscriptions.
 
 Inventory commands use explicit row locks and READ COMMITTED transactions, with bounded deadlock/conflict retries. Their movement ledger, order quantities, audit record and request result are committed together. Live inventory events are sent after commit. Use TiDB pessimistic transaction mode when using TiDB.
 

@@ -23,7 +23,7 @@ const envSchema = z.object({
   COOKIE_DOMAIN: z.string().optional(),
   ALLOW_PUBLIC_REGISTER: z
     .enum(["true", "false"])
-    .default("false")
+    .default("true")
     .transform((value) => value === "true"),
   APP_BASE_URL: z.string().default("http://localhost:3000"),
   STRIPE_SECRET_KEY: z.string().optional(),
