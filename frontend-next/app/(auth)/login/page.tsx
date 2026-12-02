@@ -98,7 +98,7 @@ export default function LoginPage() {
         errors.confirmPassword = "Please confirm your password.";
       else if (password !== confirmPassword)
         errors.confirmPassword = "Passwords do not match.";
-      if (!options.data?.registrationEnabled) {
+      if (options.data?.registrationEnabled === false) {
         setError(
           "Account creation is currently unavailable. Please try again later or sign in.",
         );
@@ -294,26 +294,6 @@ export default function LoginPage() {
             </div>
           )}
 
-          {isRegister && options.isPending && (
-            <p role="status" className="text-sm text-slate-500">
-              Checking account availability...
-            </p>
-          )}
-          {isRegister && options.isError && (
-            <div
-              role="alert"
-              className="text-sm text-rose-600 dark:text-rose-400"
-            >
-              Could not check account availability.{" "}
-              <button
-                type="button"
-                className="font-semibold underline"
-                onClick={() => void options.refetch()}
-              >
-                Retry
-              </button>
-            </div>
-          )}
           {isRegister && options.data?.registrationEnabled === false && (
             <p
               role="status"
@@ -506,7 +486,8 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={
-                loading || (isRegister && !options.data?.registrationEnabled)
+                loading ||
+                (isRegister && options.data?.registrationEnabled === false)
               }
               className="w-full flex items-center justify-center gap-2 rounded-lg bg-sky-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-sky-600/20 transition hover:bg-sky-700 disabled:opacity-50"
             >

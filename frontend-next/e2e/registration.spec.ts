@@ -6,7 +6,7 @@ async function mockAuth(
   duplicate = false,
 ) {
   let signedIn = false;
-  let optionsUnavailable = false;
+  let optionsUnavailable: number | "network" | false = false;
   const registrations: Record<string, unknown>[] = [];
   const user = {
     id: 901,
@@ -38,14 +38,21 @@ async function mockAuth(
     let data: unknown = {};
     let message = "Operation successful";
     if (path.endsWith("/auth/options")) {
+      if (optionsUnavailable === "network") {
+        await route.abort("failed");
+        return;
+      }
       if (optionsUnavailable) {
-        status = 503;
+        status = optionsUnavailable;
         message = "Temporarily unavailable";
       }
       data = { registrationEnabled, passwordRecoveryEnabled: false };
     } else if (path.endsWith("/auth/register")) {
       registrations.push(request.postDataJSON());
-      if (duplicate) {
+      if (!registrationEnabled) {
+        status = 403;
+        message = "Public registration is disabled";
+      } else if (duplicate) {
         status = 409;
         message = "A user with this email already exists";
       } else {
@@ -79,7 +86,7 @@ async function mockAuth(
   });
   return {
     registrations,
-    failOptions: (failed: boolean) => {
+    failOptions: (failed: number | "network" | false) => {
       optionsUnavailable = failed;
     },
   };
@@ -217,23 +224,53 @@ test("explains closed registration instead of leaving an unexplained disabled ta
   expect(registrations).toHaveLength(0);
 });
 
-test("offers a retry when registration availability cannot load", async ({
-  page,
-}) => {
+for (const failure of [404, 503, "network"] as const) {
+  test(`allows registration when optional settings fail with ${failure}`, async ({
+    page,
+  }) => {
+    const auth = await mockAuth(page);
+    auth.failOptions(failure);
+    await page.goto("/login");
+    const form = await fillRegistration(page);
+    await expect(
+      page.getByText("Could not check account availability.", { exact: false }),
+    ).toHaveCount(0);
+    await form.getByRole("button", { name: "Create Account" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    expect(auth.registrations).toHaveLength(1);
+  });
+}
+
+test("allows registration while optional settings are still loading", async ({ page }) => {
   const auth = await mockAuth(page);
-  auth.failOptions(true);
+  let releaseOptions!: () => void;
+  const optionsResponse = new Promise<void>((resolve) => {
+    releaseOptions = resolve;
+  });
+  await page.route("**/auth/options", async (route) => {
+    await optionsResponse;
+    await route.fulfill({
+      json: { success: true, data: { registrationEnabled: true, passwordRecoveryEnabled: false } },
+    });
+  });
+  try {
+    await page.goto("/login");
+    const form = await fillRegistration(page);
+    await form.getByRole("button", { name: "Create Account" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    expect(auth.registrations).toHaveLength(1);
+  } finally {
+    releaseOptions();
+  }
+});
+
+test("shows the server rejection when registration is closed and settings cannot load", async ({ page }) => {
+  const auth = await mockAuth(page, false);
+  auth.failOptions(503);
   await page.goto("/login");
-  await page
-    .getByRole("button", { name: "Create Account", exact: true })
-    .click();
-  await expect(
-    page.getByText("Could not check account availability.", { exact: false }),
-  ).toBeVisible();
-  auth.failOptions(false);
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(
-    page
-      .getByRole("form", { name: "Create account", exact: true })
-      .getByRole("button", { name: "Create Account" }),
-  ).toBeEnabled();
+  const form = await fillRegistration(page);
+  await form.getByRole("button", { name: "Create Account" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Public registration is disabled");
+  await expect(page).toHaveURL(/\/login$/);
+  expect(auth.registrations).toHaveLength(1);
 });
