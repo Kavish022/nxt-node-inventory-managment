@@ -241,7 +241,9 @@ for (const failure of [404, 503, "network"] as const) {
   });
 }
 
-test("allows registration while optional settings are still loading", async ({ page }) => {
+test("allows registration while optional settings are still loading", async ({
+  page,
+}) => {
   const auth = await mockAuth(page);
   let releaseOptions!: () => void;
   const optionsResponse = new Promise<void>((resolve) => {
@@ -250,7 +252,10 @@ test("allows registration while optional settings are still loading", async ({ p
   await page.route("**/auth/options", async (route) => {
     await optionsResponse;
     await route.fulfill({
-      json: { success: true, data: { registrationEnabled: true, passwordRecoveryEnabled: false } },
+      json: {
+        success: true,
+        data: { registrationEnabled: true, passwordRecoveryEnabled: false },
+      },
     });
   });
   try {
@@ -264,13 +269,17 @@ test("allows registration while optional settings are still loading", async ({ p
   }
 });
 
-test("shows the server rejection when registration is closed and settings cannot load", async ({ page }) => {
+test("shows the server rejection when registration is closed and settings cannot load", async ({
+  page,
+}) => {
   const auth = await mockAuth(page, false);
   auth.failOptions(503);
   await page.goto("/login");
   const form = await fillRegistration(page);
   await form.getByRole("button", { name: "Create Account" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Public registration is disabled");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Public registration is disabled" }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(auth.registrations).toHaveLength(1);
 });
