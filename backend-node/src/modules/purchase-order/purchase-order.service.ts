@@ -1,12 +1,29 @@
-import { Prisma, PurchaseOrderStatus } from '@prisma/client';
-import { prisma } from '../../config/db';
-import { Permissions } from '../../constants/permissions';
-import { BadRequestError, NotFoundError, UnprocessableEntityError } from '../../utils/apiError';
-import { buildDocumentNumber } from '../../utils/identifiers';
-import { buildPagination } from '../../utils/pagination';
-import { moneyLineTotal, toDecimal } from '../../utils/stockMath';
-import { InventoryService } from '../inventory/inventory.service';
-import { NotificationService } from '../notification/notification.service';
+import { Prisma, PurchaseOrderStatus } from "@prisma/client";
+import { prisma } from "../../config/db";
+import { Permissions } from "../../constants/permissions";
+import {
+  BadRequestError,
+  NotFoundError,
+  UnprocessableEntityError,
+} from "../../utils/apiError";
+import { buildDocumentNumber } from "../../utils/identifiers";
+import { buildPagination } from "../../utils/pagination";
+import { toDecimal } from "../../utils/stockMath";
+import { InventoryService } from "../inventory/inventory.service";
+import { NotificationService } from "../notification/notification.service";
+import { PurchaseOrderRepository } from "./purchase-order.repository";
+import {
+  inventoryTransaction,
+  afterInventoryCommit,
+  lockRow,
+} from "../../utils/inventoryTransaction";
+import { broadcastOrderStatus } from "../../socket";
+import {
+  checkItems,
+  checkOrderReferences,
+  orderLines,
+  orderTotals,
+} from "../orders/order-rules";
 
 interface OrderItemInput {
   productId: number;
@@ -17,7 +34,12 @@ interface OrderItemInput {
 }
 
 export class PurchaseOrderService {
-  static async list(query: { page: number; limit: number; search?: string; status?: PurchaseOrderStatus }) {
+  static async list(query: {
+    page: number;
+    limit: number;
+    search?: string;
+    status?: PurchaseOrderStatus;
+  }) {
     const where: Prisma.PurchaseOrderWhereInput = {
       ...(query.status ? { status: query.status } : {}),
       ...(query.search
@@ -30,55 +52,31 @@ export class PurchaseOrderService {
         : {}),
     };
 
-    const [items, totalItems] = await Promise.all([
-      prisma.purchaseOrder.findMany({
+    const { items, totalItems } =
+      await PurchaseOrderRepository.findManyPaginated(
         where,
-        include: { supplier: true, warehouse: true, items: true },
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-        orderBy: { createdAt: 'desc' },
-      }),
-      prisma.purchaseOrder.count({ where }),
-    ]);
-
+        query.page,
+        query.limit,
+      );
     return buildPagination(items, query.page, query.limit, totalItems);
   }
 
-  static async getById(id: number) {
-    const order = await prisma.purchaseOrder.findUnique({
-      where: { id },
-      include: {
-        supplier: true,
-        warehouse: true,
-        items: { include: { product: true } },
-        receipts: { include: { items: true } },
-      },
-    });
+  static async getById(id: number, tx: Prisma.TransactionClient = prisma) {
+    if (tx !== prisma) await lockRow(tx, "purchase_orders", id);
+    const order = await PurchaseOrderRepository.findById(id, tx);
     if (!order) {
-      throw new NotFoundError('Purchase order not found');
+      throw new NotFoundError("Purchase order not found");
     }
-    return order;
+    const activity = await tx.auditLog.findMany({
+      where: { entityType: "purchase-orders", entityId: String(id) },
+      include: { user: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return { ...order, activity };
   }
 
-  static totals(items: OrderItemInput[]) {
-    return items.reduce(
-      (acc, item) => {
-        const line = moneyLineTotal(item.quantity, item.unitPrice, item.taxRate ?? 0, item.discountAmount ?? 0);
-        return {
-          subtotal: acc.subtotal.plus(line.subtotal),
-          taxAmount: acc.taxAmount.plus(line.taxAmount),
-          discountAmount: acc.discountAmount.plus(item.discountAmount ?? 0),
-          total: acc.total.plus(line.lineTotal),
-        };
-      },
-      {
-        subtotal: new Prisma.Decimal(0),
-        taxAmount: new Prisma.Decimal(0),
-        discountAmount: new Prisma.Decimal(0),
-        total: new Prisma.Decimal(0),
-      }
-    );
-  }
+  static totals = orderTotals;
 
   static async create(input: {
     supplierId: number;
@@ -88,97 +86,147 @@ export class PurchaseOrderService {
     createdById: number;
   }) {
     if (input.items.length === 0) {
-      throw new BadRequestError('A purchase order requires at least one item');
+      throw new BadRequestError("A purchase order requires at least one item");
     }
 
+    checkItems(input.items);
+    const lines = orderLines(input.items);
     const totals = PurchaseOrderService.totals(input.items);
 
-    return prisma.purchaseOrder.create({
-      data: {
-        orderNumber: buildDocumentNumber('PO'),
-        supplierId: input.supplierId,
-        warehouseId: input.warehouseId,
-        notes: input.notes,
-        createdById: input.createdById,
-        ...totals,
-        items: {
-          create: input.items.map((item) => {
-            const line = moneyLineTotal(item.quantity, item.unitPrice, item.taxRate ?? 0, item.discountAmount ?? 0);
-            return {
-              productId: item.productId,
-              quantity: toDecimal(item.quantity),
-              unitPrice: toDecimal(item.unitPrice),
-              taxRate: toDecimal(item.taxRate ?? 0),
-              discountAmount: toDecimal(item.discountAmount ?? 0),
-              lineTotal: line.lineTotal,
-            };
-          }),
+    return inventoryTransaction(async (tx) => {
+      await checkOrderReferences(tx, input, { supplierId: input.supplierId });
+      const created = await PurchaseOrderRepository.create(
+        {
+          orderNumber: buildDocumentNumber("PO"),
+          supplier: { connect: { id: input.supplierId } },
+          warehouse: { connect: { id: input.warehouseId } },
+          notes: input.notes,
+          createdBy: { connect: { id: input.createdById } },
+          ...totals,
+          items: { create: lines },
         },
-      },
-      include: { items: true, supplier: true, warehouse: true },
+        tx,
+      );
+      afterInventoryCommit(tx, () =>
+        broadcastOrderStatus({ type: "PURCHASE", ...created }),
+      );
+      return created;
     });
   }
 
-  static async submit(id: number) {
-    const order = await PurchaseOrderService.getById(id);
-    if (order.status !== 'DRAFT') {
-      throw new UnprocessableEntityError('Only draft purchase orders can be submitted');
-    }
-
-    const updated = await prisma.purchaseOrder.update({
-      where: { id },
-      data: { status: 'PENDING_APPROVAL' },
+  static async update(
+    id: number,
+    input: {
+      supplierId: number;
+      warehouseId: number;
+      notes?: string;
+      items: import("../orders/order-rules").OrderItemInput[];
+    },
+  ) {
+    const lines = orderLines(input.items);
+    return inventoryTransaction(async (tx) => {
+      const order = await this.getById(id, tx);
+      if (order.status !== "DRAFT")
+        throw new UnprocessableEntityError(
+          "Only draft purchase orders can be edited",
+        );
+      await checkOrderReferences(tx, input, { supplierId: input.supplierId });
+      await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: id } });
+      const updated = await tx.purchaseOrder.update({
+        where: { id },
+        data: {
+          supplierId: input.supplierId,
+          warehouseId: input.warehouseId,
+          notes: input.notes,
+          ...this.totals(input.items),
+          items: { create: lines },
+        },
+      });
+      afterInventoryCommit(tx, () =>
+        broadcastOrderStatus({ type: "PURCHASE", ...updated }),
+      );
+      return updated;
     });
-
-    await NotificationService.notifyUsersWithPermission(Permissions.PURCHASE_ORDERS_APPROVE, {
-      eventType: 'PURCHASE_ORDER_APPROVAL',
-      title: 'Purchase order awaiting approval',
-      message: `${order.orderNumber} is pending approval.`,
-      payload: { purchaseOrderId: id },
-    });
-
-    return updated;
   }
 
-  static async approve(id: number) {
-    const order = await PurchaseOrderService.getById(id);
-    if (order.status !== 'PENDING_APPROVAL') {
-      throw new UnprocessableEntityError('Only pending purchase orders can be approved');
-    }
-
-    return prisma.purchaseOrder.update({
-      where: { id },
-      data: { status: 'APPROVED', approvedAt: new Date() },
+  static async transition(id: number, action: "submit" | "approve" | "cancel") {
+    return inventoryTransaction(async (tx) => {
+      const order = await this.getById(id, tx);
+      const allowed =
+        action === "submit"
+          ? ["DRAFT"]
+          : action === "approve"
+            ? ["PENDING_APPROVAL"]
+            : ["DRAFT", "PENDING_APPROVAL", "APPROVED", "PARTIALLY_RECEIVED"];
+      if (!allowed.includes(order.status))
+        throw new UnprocessableEntityError(
+          `Cannot ${action} this purchase order in its current status`,
+        );
+      const status =
+        action === "submit"
+          ? "PENDING_APPROVAL"
+          : action === "approve"
+            ? "APPROVED"
+            : "CANCELLED";
+      const updated = await PurchaseOrderRepository.updateStatus(
+        id,
+        status,
+        {
+          ...(action === "approve" ? { approvedAt: new Date() } : {}),
+          ...(action === "cancel" ? { cancelledAt: new Date() } : {}),
+        },
+        tx,
+      );
+      await NotificationService.notifyUsersWithPermission(
+        action === "submit"
+          ? Permissions.PURCHASE_ORDERS_APPROVE
+          : Permissions.PURCHASE_ORDERS_READ,
+        {
+          eventType: "PURCHASE_ORDER_APPROVAL",
+          title: `Purchase order ${status.toLowerCase().replaceAll("_", " ")}`,
+          message: order.orderNumber,
+          payload: { purchaseOrderId: id },
+        },
+        tx,
+      );
+      afterInventoryCommit(tx, () =>
+        broadcastOrderStatus({ type: "PURCHASE", ...updated }),
+      );
+      return updated;
     });
   }
-
-  static async cancel(id: number) {
-    const order = await PurchaseOrderService.getById(id);
-    if (['RECEIVED', 'CANCELLED'].includes(order.status)) {
-      throw new UnprocessableEntityError('This purchase order cannot be cancelled');
-    }
-
-    return prisma.purchaseOrder.update({
-      where: { id },
-      data: { status: 'CANCELLED', cancelledAt: new Date() },
-    });
+  static submit(id: number) {
+    return this.transition(id, "submit");
+  }
+  static approve(id: number) {
+    return this.transition(id, "approve");
+  }
+  static cancel(id: number) {
+    return this.transition(id, "cancel");
   }
 
   static async receive(
     id: number,
-    input: { items: Array<{ productId: number; quantity: number }>; notes?: string; createdById: number }
+    input: {
+      items: Array<{ productId: number; quantity: number }>;
+      notes?: string;
+      createdById: number;
+    },
   ) {
-    const order = await PurchaseOrderService.getById(id);
-    if (!['APPROVED', 'PARTIALLY_RECEIVED'].includes(order.status)) {
-      throw new UnprocessableEntityError('Goods can only be received against approved purchase orders');
-    }
+    checkItems(input.items);
+    return inventoryTransaction(async (tx) => {
+      const order = await PurchaseOrderService.getById(id, tx);
+      if (!["APPROVED", "PARTIALLY_RECEIVED"].includes(order.status)) {
+        throw new UnprocessableEntityError(
+          "Goods can only be received against approved purchase orders",
+        );
+      }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const receipt = await tx.goodsReceipt.create({
-        data: {
-          receiptNumber: buildDocumentNumber('GRN'),
-          purchaseOrderId: id,
-          warehouseId: order.warehouseId,
+      const receipt = await PurchaseOrderRepository.createGoodsReceipt(
+        {
+          receiptNumber: buildDocumentNumber("GRN"),
+          purchaseOrder: { connect: { id } },
+          warehouse: { connect: { id: order.warehouseId } },
           notes: input.notes,
           createdById: input.createdById,
           items: {
@@ -188,62 +236,74 @@ export class PurchaseOrderService {
             })),
           },
         },
-        include: { items: true },
-      });
+        tx,
+      );
 
       for (const incoming of input.items) {
-        const line = order.items.find((item) => item.productId === incoming.productId);
+        const line = order.items.find(
+          (item) => item.productId === incoming.productId,
+        );
         if (!line) {
-          throw new BadRequestError(`Product ${incoming.productId} is not on this purchase order`);
+          throw new BadRequestError(
+            `Product ${incoming.productId} is not on this purchase order`,
+          );
         }
 
         const remaining = line.quantity.minus(line.receivedQty);
         if (toDecimal(incoming.quantity).greaterThan(remaining)) {
-          throw new UnprocessableEntityError(`Cannot receive more than outstanding quantity for product ${line.product.name}`);
+          throw new UnprocessableEntityError(
+            `Cannot receive more than outstanding quantity for product ${line.product.name}`,
+          );
         }
 
-        await tx.purchaseOrderItem.update({
-          where: { id: line.id },
-          data: { receivedQty: line.receivedQty.plus(incoming.quantity) },
-        });
+        await PurchaseOrderRepository.updateOrderItemReceivedQty(
+          line.id,
+          line.receivedQty.plus(incoming.quantity),
+          tx,
+        );
 
         await InventoryService.applyMovement(
           {
-            type: 'PURCHASE_RECEIPT',
+            type: "PURCHASE_RECEIPT",
             productId: incoming.productId,
             warehouseId: order.warehouseId,
             quantityDelta: incoming.quantity,
             unitCost: line.unitPrice,
-            referenceType: 'GOODS_RECEIPT',
+            referenceType: "GOODS_RECEIPT",
             referenceId: receipt.id,
             createdById: input.createdById,
           },
-          tx
+          tx,
         );
       }
 
-      const refreshed = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id } });
-      const fullyReceived = refreshed.every((item) => item.receivedQty.greaterThanOrEqualTo(item.quantity));
+      const refreshed = await PurchaseOrderRepository.findOrderItems(id, tx);
+      const fullyReceived = refreshed.every((item) =>
+        item.receivedQty.greaterThanOrEqualTo(item.quantity),
+      );
 
-      await tx.purchaseOrder.update({
-        where: { id },
-        data: { status: fullyReceived ? 'RECEIVED' : 'PARTIALLY_RECEIVED' },
-      });
+      await PurchaseOrderRepository.updateStatus(
+        id,
+        fullyReceived ? "RECEIVED" : "PARTIALLY_RECEIVED",
+        {},
+        tx,
+      );
 
+      const updated = await PurchaseOrderRepository.findById(id, tx);
+      await NotificationService.notifyUsersWithPermission(
+        Permissions.PURCHASE_ORDERS_READ,
+        {
+          eventType: "PURCHASE_ORDER_RECEIVED",
+          title: "Goods received",
+          message: order.orderNumber,
+          payload: { purchaseOrderId: id },
+        },
+        tx,
+      );
+      afterInventoryCommit(tx, () =>
+        broadcastOrderStatus({ type: "PURCHASE", ...updated! }),
+      );
       return receipt;
     });
-
-    await NotificationService.notifyUsersWithPermission(Permissions.PURCHASE_ORDERS_READ, {
-      eventType: 'PURCHASE_ORDER_RECEIVED',
-      title: 'Purchase order goods received',
-      message: `Goods were received for ${order.orderNumber}.`,
-      payload: { purchaseOrderId: id },
-    });
-
-    for (const item of input.items) {
-      await InventoryService.raiseStockAlerts(item.productId);
-    }
-
-    return result;
   }
 }

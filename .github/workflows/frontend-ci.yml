@@ -3,12 +3,12 @@ name: Frontend CI
 on:
   push:
     paths:
-      - 'frontend-next/**'
-      - '.github/workflows/frontend-ci.yml'
+      - "frontend-next/**"
+      - ".github/workflows/frontend-ci.yml"
   pull_request:
     paths:
-      - 'frontend-next/**'
-      - '.github/workflows/frontend-ci.yml'
+      - "frontend-next/**"
+      - ".github/workflows/frontend-ci.yml"
 
 jobs:
   frontend-test-and-build:
@@ -23,11 +23,11 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: 22
+          cache: "npm"
           cache-dependency-path: frontend-next/package-lock.json
 
       - name: Install Dependencies
@@ -36,8 +36,8 @@ jobs:
       - name: Run Frontend Tests
         run: npm test
 
+      - name: Check TypeScript
+        run: npm run lint
+
       - name: Build Next.js Application
-        env:
-          NEXT_PUBLIC_API_URL: "http://localhost:5001/api/v1"
-          NEXT_PUBLIC_WS_URL: "http://localhost:5001"
         run: npm run build

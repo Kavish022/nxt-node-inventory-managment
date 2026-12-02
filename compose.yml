@@ -1,0 +1,18 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: flowstock
+      MYSQL_USER: flowstock
+      MYSQL_PASSWORD: local-flowstock-password
+      MYSQL_ROOT_PASSWORD: local-root-password
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - flowstock_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 20
+volumes:
+  flowstock_mysql:

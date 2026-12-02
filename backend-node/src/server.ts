@@ -1,8 +1,9 @@
-import http from 'http';
-import { createApp } from './app';
-import { env } from './config/env';
-import { connectDatabase, disconnectDatabase } from './config/db';
-import { initSocketServer } from './socket';
+import http from "http";
+import { createApp } from "./app";
+import { env } from "./config/env";
+import { connectDatabase, disconnectDatabase } from "./config/db";
+import { initSocketServer } from "./socket";
+import { startPaymentReceiptWorker } from "./jobs/payment-receipt.worker";
 
 async function bootstrap() {
   await connectDatabase();
@@ -11,7 +12,8 @@ async function bootstrap() {
   const httpServer = http.createServer(app);
 
   // Initialize WebSockets
-  initSocketServer(httpServer);
+  const io = initSocketServer(httpServer);
+  const stopReceiptWorker = startPaymentReceiptWorker();
 
   const server = httpServer.listen(env.PORT, () => {
     console.log(`
@@ -23,7 +25,7 @@ WS Endpoint: ws://localhost:${env.PORT}/socket.io
 `);
   });
 
-  const signals: NodeJS.Signals[] = ['SIGTERM', 'SIGINT'];
+  const signals: NodeJS.Signals[] = ["SIGTERM", "SIGINT"];
 
   for (const signal of signals) {
     process.on(signal, () => {
@@ -31,16 +33,20 @@ WS Endpoint: ws://localhost:${env.PORT}/socket.io
 
       server.close(async () => {
         try {
+          await stopReceiptWorker();
           await disconnectDatabase();
           process.exit(0);
         } catch (err) {
-          console.error('Error during database disconnect:', err);
+          console.error("Error during database disconnect:", err);
           process.exit(1);
         }
       });
+      io.disconnectSockets(true);
 
       setTimeout(() => {
-        console.error('Could not close connections in time, forcefully shutting down');
+        console.error(
+          "Could not close connections in time, forcefully shutting down",
+        );
         process.exit(1);
       }, 10000).unref();
     });
@@ -48,6 +54,6 @@ WS Endpoint: ws://localhost:${env.PORT}/socket.io
 }
 
 bootstrap().catch((error) => {
-  console.error('Fatal error during server startup:', error);
+  console.error("Fatal error during server startup:", error);
   process.exit(1);
 });

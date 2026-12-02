@@ -1,7 +1,9 @@
-import { NotificationEventType, Prisma } from '@prisma/client';
-import { prisma } from '../../config/db';
-import { PermissionKey } from '../../constants/permissions';
-import { buildPagination } from '../../utils/pagination';
+import { NotificationEventType, Prisma } from "@prisma/client";
+import { prisma } from "../../config/db";
+import { PermissionKey } from "../../constants/permissions";
+import { buildPagination } from "../../utils/pagination";
+import { getSocketServer } from "../../socket";
+import { afterInventoryCommit } from "../../utils/inventoryTransaction";
 
 export class NotificationService {
   static async notifyUsersWithPermission(
@@ -11,12 +13,13 @@ export class NotificationService {
       title: string;
       message: string;
       payload?: Prisma.InputJsonValue;
-    }
+    },
+    client: Prisma.TransactionClient | typeof prisma = prisma,
   ) {
-    const users = await prisma.user.findMany({
+    const users = await client.user.findMany({
       where: {
         deletedAt: null,
-        accountStatus: 'ACTIVE',
+        accountStatus: "ACTIVE",
         role: {
           permissions: {
             some: { permission: { key: permission } },
@@ -30,7 +33,7 @@ export class NotificationService {
       return;
     }
 
-    await prisma.notification.createMany({
+    await client.notification.createMany({
       data: users.map((user) => ({
         userId: user.id,
         eventType: input.eventType,
@@ -39,9 +42,20 @@ export class NotificationService {
         payload: input.payload,
       })),
     });
+    const emit = () =>
+      users.forEach((user) =>
+        getSocketServer()?.to(`user:${user.id}`).emit("notification:new"),
+      );
+    if (client === prisma) emit();
+    else afterInventoryCommit(client, emit);
   }
 
-  static async list(userId: number, page: number, limit: number, unreadOnly?: boolean) {
+  static async list(
+    userId: number,
+    page: number,
+    limit: number,
+    unreadOnly?: boolean,
+  ) {
     const where = {
       userId,
       ...(unreadOnly ? { readAt: null } : {}),
@@ -50,7 +64,7 @@ export class NotificationService {
     const [items, totalItems] = await Promise.all([
       prisma.notification.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
       }),

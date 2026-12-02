@@ -40,6 +40,8 @@ model User {
   name            String            @db.VarChar(120)
   passwordHash    String            @db.VarChar(255)
   avatarUrl       String?           @db.VarChar(500)
+  stripeAccountId String?           @unique @db.VarChar(255)
+  createLearnings Learning[] @relation("LearningCreator")
   roleId          Int
   accountStatus   UserAccountStatus @default(ACTIVE)
   emailVerifiedAt DateTime?
@@ -59,6 +61,8 @@ model User {
   createdProducts      Product[]             @relation("ProductCreator")
   createdPurchaseOrders PurchaseOrder[]      @relation("PurchaseOrderCreator")
   createdSalesOrders   SalesOrder[]          @relation("SalesOrderCreator")
+  sentPayments         Payment[]             @relation("PaymentSender")
+  receivedPayments     Payment[]             @relation("PaymentReceiver")
 
   @@index([roleId])
   @@index([deletedAt])

@@ -1,30 +1,16 @@
-import { prisma } from '../../config/db';
-import { Prisma } from '@prisma/client';
-import { buildPagination } from '../../utils/pagination';
+import { Prisma } from "@prisma/client";
+import { buildPagination } from "../../utils/pagination";
+import { ReportsRepository } from "./reports.repository";
 
 export class ReportsService {
   static async getStockValuationReport(query: { warehouseId?: number }) {
-    const where: Prisma.WarehouseStockWhereInput = query.warehouseId
-      ? { warehouseId: query.warehouseId }
-      : {};
+    const where: Prisma.WarehouseStockWhereInput = {
+      product: { deletedAt: null },
+      warehouse: { deletedAt: null },
+      ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
+    };
 
-    const stocks = await prisma.warehouseStock.findMany({
-      where,
-      include: {
-        warehouse: { select: { id: true, name: true, code: true } },
-        product: {
-          select: {
-            id: true,
-            sku: true,
-            name: true,
-            costPrice: true,
-            sellingPrice: true,
-            category: { select: { name: true } },
-          },
-        },
-      },
-      orderBy: { product: { name: 'asc' } },
-    });
+    const stocks = await ReportsRepository.getValuationStocks(where);
 
     let totalValuationCost = new Prisma.Decimal(0);
     let totalValuationRetail = new Prisma.Decimal(0);
@@ -43,7 +29,7 @@ export class ReportsService {
         warehouseName: s.warehouse.name,
         sku: s.product.sku,
         productName: s.product.name,
-        category: s.product.category?.name ?? 'Uncategorized',
+        category: s.product.category?.name ?? "Uncategorized",
         quantity: Number(s.quantity),
         reservedQuantity: Number(s.reservedQuantity),
         availableQuantity: Number(s.quantity.minus(s.reservedQuantity)),
@@ -65,23 +51,25 @@ export class ReportsService {
     };
   }
 
-  static async getLowStockReport(query: { warehouseId?: number; page?: number; limit?: number }) {
+  static async getLowStockReport(query: {
+    warehouseId?: number;
+    page?: number;
+    limit?: number;
+    exportAll?: boolean;
+  }) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
 
-    const products = await prisma.product.findMany({
-      where: { deletedAt: null },
-      include: {
-        category: { select: { name: true } },
-        stocks: query.warehouseId
-          ? { where: { warehouseId: query.warehouseId }, include: { warehouse: true } }
-          : { include: { warehouse: true } },
-      },
-    });
+    const products = await ReportsRepository.getProductsForLowStock(
+      query.warehouseId,
+    );
 
     const lowStockItems = products
       .map((p) => {
-        const totalQty = p.stocks.reduce((acc, s) => acc.plus(s.quantity), new Prisma.Decimal(0));
+        const totalQty = p.stocks.reduce(
+          (acc, s) => acc.plus(s.quantity),
+          new Prisma.Decimal(0),
+        );
         return {
           id: p.id,
           sku: p.sku,
@@ -90,13 +78,16 @@ export class ReportsService {
           currentStock: Number(totalQty.toFixed(2)),
           minStockLevel: Number(p.minStockLevel),
           reorderQuantity: Number(p.reorderQuantity),
+          costPrice: Number(p.costPrice),
           deficit: Number(p.minStockLevel.minus(totalQty).toFixed(2)),
         };
       })
       .filter((item) => item.currentStock <= item.minStockLevel);
 
     const totalItems = lowStockItems.length;
-    const paginated = lowStockItems.slice((page - 1) * limit, page * limit);
+    const paginated = query.exportAll
+      ? lowStockItems
+      : lowStockItems.slice((page - 1) * limit, page * limit);
 
     return buildPagination(paginated, page, limit, totalItems);
   }
@@ -104,6 +95,7 @@ export class ReportsService {
   static async getStockMovementsReport(query: {
     page?: number;
     limit?: number;
+    exportAll?: boolean;
     productId?: number;
     warehouseId?: number;
     startDate?: string;
@@ -119,27 +111,22 @@ export class ReportsService {
         ? {
             createdAt: {
               ...(query.startDate ? { gte: new Date(query.startDate) } : {}),
-              ...(query.endDate ? { lte: new Date(query.endDate) } : {}),
+              ...(query.endDate
+                ? { lt: new Date(new Date(query.endDate).getTime() + 86400000) }
+                : {}),
             },
           }
         : {}),
     };
 
-    const [items, totalItems] = await Promise.all([
-      prisma.stockMovement.findMany({
+    const { items, totalItems } =
+      await ReportsRepository.getStockMovementsPaginated(
         where,
-        skip: (page - 1) * limit,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          product: { select: { id: true, sku: true, name: true } },
-          warehouse: { select: { id: true, code: true, name: true } },
-          createdBy: { select: { id: true, name: true, email: true } },
-        },
-      }),
-      prisma.stockMovement.count({ where }),
-    ]);
-
+        page,
+        limit,
+        undefined,
+        query.exportAll,
+      );
     return buildPagination(items, page, limit, totalItems);
   }
 
@@ -147,28 +134,24 @@ export class ReportsService {
     startDate?: string;
     endDate?: string;
     supplierId?: number;
+    warehouseId?: number;
   }) {
     const where: Prisma.PurchaseOrderWhereInput = {
+      ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
       ...(query.supplierId ? { supplierId: query.supplierId } : {}),
       ...(query.startDate || query.endDate
         ? {
             createdAt: {
               ...(query.startDate ? { gte: new Date(query.startDate) } : {}),
-              ...(query.endDate ? { lte: new Date(query.endDate) } : {}),
+              ...(query.endDate
+                ? { lt: new Date(new Date(query.endDate).getTime() + 86400000) }
+                : {}),
             },
           }
         : {}),
     };
 
-    const orders = await prisma.purchaseOrder.findMany({
-      where,
-      include: {
-        supplier: { select: { name: true } },
-        warehouse: { select: { name: true } },
-        items: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const orders = await ReportsRepository.getPurchaseOrdersReport(where);
 
     let totalSpend = new Prisma.Decimal(0);
     orders.forEach((o) => {
@@ -188,28 +171,24 @@ export class ReportsService {
     startDate?: string;
     endDate?: string;
     customerId?: number;
+    warehouseId?: number;
   }) {
     const where: Prisma.SalesOrderWhereInput = {
+      ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.startDate || query.endDate
         ? {
             createdAt: {
               ...(query.startDate ? { gte: new Date(query.startDate) } : {}),
-              ...(query.endDate ? { lte: new Date(query.endDate) } : {}),
+              ...(query.endDate
+                ? { lt: new Date(new Date(query.endDate).getTime() + 86400000) }
+                : {}),
             },
           }
         : {}),
     };
 
-    const orders = await prisma.salesOrder.findMany({
-      where,
-      include: {
-        customer: { select: { name: true } },
-        warehouse: { select: { name: true } },
-        items: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const orders = await ReportsRepository.getSalesOrdersReport(where);
 
     let totalRevenue = new Prisma.Decimal(0);
     orders.forEach((o) => {
