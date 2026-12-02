@@ -167,6 +167,39 @@ const paths: Record<string, unknown> = {
     get: { summary: "Profile", responses },
     patch: { summary: "Edit own name/avatar", security: secured, responses },
   },
+  "/users": {
+    get: {
+      summary: "List workspace users (users:read)",
+      parameters: pagination,
+      responses,
+    },
+  },
+  "/users/roles": {
+    get: {
+      summary: "List assignable roles for administrators (users:write)",
+      responses,
+    },
+  },
+  "/users/{id}/role": {
+    patch: {
+      summary: "Change another user's role (administrator, users:write)",
+      parameters: [id],
+      security: secured,
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["roleId"],
+              properties: { roleId: { type: "integer", minimum: 1 } },
+            },
+          },
+        },
+      },
+      responses,
+    },
+  },
   "/notifications": {
     get: {
       summary: "Current user notifications",

@@ -2,11 +2,10 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getSocket, disconnectSocket } from "@/lib/socket";
-import { apiClient } from "@/lib/api-client";
 import { useAuth } from "@/providers/auth-provider";
 
 export function LiveSync() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const cache = useQueryClient();
   useEffect(() => {
     if (!user) return;
@@ -24,7 +23,8 @@ export function LiveSync() {
       if (refreshing || stopped) return;
       refreshing = true;
       try {
-        await apiClient.get("/auth/me");
+        await refreshUser();
+        if (!stopped) void cache.invalidateQueries();
         if (!stopped) socket.connect();
       } catch {
         /* Session handling belongs to the API client. */
@@ -47,6 +47,6 @@ export function LiveSync() {
       clearTimeout(syncTimer);
       disconnectSocket();
     };
-  }, [user?.id, cache]);
+  }, [user?.id, cache, refreshUser]);
   return null;
 }

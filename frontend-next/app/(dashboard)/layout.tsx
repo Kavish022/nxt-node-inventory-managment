@@ -28,6 +28,7 @@ export default function DashboardLayout({
     "sales-orders": "sales-orders:read",
     reports: "reports:read",
     notifications: "notifications:read",
+    users: "users:read",
   };
   const permitted =
     !routePermissions[section] || hasPermission(routePermissions[section]);

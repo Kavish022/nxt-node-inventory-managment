@@ -97,6 +97,12 @@ The subsequent migration adds `inventory_commands`. It stores durable request re
 
 Seed only a development/demo database. Public registration is enabled by default and creates read-only Viewers. Set `ALLOW_PUBLIC_REGISTER=false` to close it. On Render, set `ALLOW_PUBLIC_REGISTER=true` and redeploy if an existing environment value has disabled registration. Create Account validates the name, email, password and confirmation, establishes a cookie session, and opens the dashboard. Roles and permissions are shared across this single-organization application.
 
+## Accounts and administration
+
+The header avatar opens the account menu. **My profile** (`/settings`) shows the user's identity, account status, membership date and role explanation. Users can edit their display name and avatar image URL, remove the image to use initials, and change their password with visibility controls and confirmation. A successful password change ends the current session and asks the user to sign in again.
+
+New registrations receive **Viewer**, which provides read-only inventory and reporting access. Signing in preserves the account's stored role. Administrators can open **Users & roles** (`/users`) from the sidebar or account menu to search accounts and change another user's assigned role. The seeded Super Admin demo account can access this screen. Administrators cannot change their own role; only Super Admins can assign or change Super Admin access. Role updates are audited, and affected sockets reconnect to refresh permissions. User administration APIs require `users:read` / `users:write`; self-profile updates cannot assign roles.
+
 ## Form rules
 
 List actions use labeled, keyboard-focusable buttons with icons and distinct archival styling. Forms identify required and optional fields, explain accepted formats and link inline errors to their controls. Invalid submissions are blocked in the browser and validated again by the API.

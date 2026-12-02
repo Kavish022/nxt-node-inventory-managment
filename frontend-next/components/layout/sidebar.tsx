@@ -19,7 +19,9 @@ import {
   ArrowLeftRight,
   Bell,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
+import { UserAvatar } from "@/components/account/user-avatar";
 
 interface NavItem {
   name: string;
@@ -97,6 +99,12 @@ const navItems: NavItem[] = [
     permission: "notifications:read",
   },
   { name: "Settings", href: "/settings", icon: Settings },
+  {
+    name: "Users & roles",
+    href: "/users",
+    icon: ShieldCheck,
+    permission: "users:read",
+  },
 ];
 
 export function Sidebar({
@@ -178,10 +186,17 @@ export function Sidebar({
         {/* User info & Logout footer */}
         <div className="border-t border-slate-200 dark:border-slate-800 p-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3 overflow-hidden">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
-                {user?.name?.slice(0, 2).toUpperCase() || "US"}
-              </div>
+            <Link
+              href="/settings"
+              onClick={onClose}
+              aria-label="View my profile"
+              className="flex min-w-0 items-center gap-3 overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            >
+              <UserAvatar
+                name={user?.name || "User"}
+                avatarUrl={user?.avatarUrl}
+                className="h-9 w-9 text-xs"
+              />
               <div className="truncate text-left">
                 <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
                   {user?.name || "User"}
@@ -190,7 +205,7 @@ export function Sidebar({
                   {user?.role || "STAFF"}
                 </p>
               </div>
-            </div>
+            </Link>
             <button
               onClick={() => logout()}
               title="Log Out"

@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import { apiClient } from "@/lib/api-client";
 import { getSocket } from "@/lib/socket";
 import { useAuth } from "@/providers/auth-provider";
+import { AccountMenu } from "@/components/account/account-menu";
 export function Header({ onMenu }: { onMenu?: () => void }) {
   const { user, hasPermission } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
@@ -90,6 +91,7 @@ export function Header({ onMenu }: { onMenu?: () => void }) {
         <span className="hidden rounded-md bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300 sm:inline">
           {user?.role.replaceAll("_", " ")}
         </span>
+        <AccountMenu />
       </div>
     </header>
   );

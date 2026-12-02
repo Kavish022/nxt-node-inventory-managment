@@ -6,6 +6,7 @@ import React, {
   useEffect,
   useState,
   useRef,
+  useCallback,
 } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { apiClient } from "@/lib/api-client";
@@ -32,10 +33,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const cache = useQueryClient();
   const sessionVersion = useRef(0);
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     const response = await apiClient.get("/auth/me");
     setUser(response.data.data);
-  };
+  }, []);
 
   useEffect(() => {
     async function loadUser() {
