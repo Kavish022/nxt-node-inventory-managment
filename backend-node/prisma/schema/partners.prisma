@@ -34,21 +34,27 @@ model SupplierProduct {
 }
 
 model Customer {
-  id               Int           @id @default(autoincrement())
-  name             String        @db.VarChar(180)
-  email            String?       @unique @db.VarChar(255)
-  phone            String?       @db.VarChar(40)
-  billingAddress   String?       @db.VarChar(255)
-  shippingAddress  String?       @db.VarChar(255)
-  city             String?       @db.VarChar(100)
-  country          String?       @db.VarChar(100)
-  status           PartnerStatus @default(ACTIVE)
-  deletedAt        DateTime?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  id              Int           @id @default(autoincrement())
+  companyId       Int?
+  name            String        @db.VarChar(180)
+  email           String?       @unique @db.VarChar(255)
+  phone           String?       @db.VarChar(40)
+  billingAddress  String?       @db.VarChar(255)
+  shippingAddress String?       @db.VarChar(255)
+  city            String?       @db.VarChar(100)
+  country         String?       @db.VarChar(100)
+  status          PartnerStatus @default(ACTIVE)
+  deletedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
-  salesOrders SalesOrder[]
+  company             Company?             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  contacts            CustomerContact[]
+  developmentProjects DevelopmentProject[]
+  salesOrders         SalesOrder[]
 
+  @@unique([id, companyId])
+  @@index([companyId, status])
   @@index([status])
   @@map("customers")
 }

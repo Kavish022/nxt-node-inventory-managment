@@ -1,0 +1,82 @@
+enum CompanyMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model Company {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(180)
+  slug      String    @unique @db.VarChar(180)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  members             CompanyMember[]
+  branches            Branch[]
+  products            Product[]
+  customers           Customer[]
+  developmentProjects DevelopmentProject[]
+
+  @@map("companies")
+}
+
+// Internal employees belong to a company. External users belong to a CustomerContact.
+model CompanyMember {
+  companyId Int
+  userId    Int
+  role      CompanyMemberRole @default(MEMBER)
+  isActive  Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([companyId, userId])
+  @@index([userId, isActive])
+  @@map("company_members")
+}
+
+model Branch {
+  id        Int       @id @default(autoincrement())
+  companyId Int
+  code      String    @db.VarChar(32)
+  name      String    @db.VarChar(160)
+  address   String?   @db.VarChar(255)
+  city      String?   @db.VarChar(100)
+  state     String?   @db.VarChar(100)
+  country   String    @default("India") @db.VarChar(100)
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouses          Warehouse[]
+  developmentProjects DevelopmentProject[]
+
+  @@unique([companyId, code])
+  @@unique([id, companyId])
+  @@map("branches")
+}
+
+// A customer business can have several portal users; only selected contacts may approve.
+model CustomerContact {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  userId     Int
+  canApprove Boolean  @default(false)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer         Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user             User              @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stageSubmissions StageSubmission[]
+
+  @@unique([customerId, userId])
+  @@unique([id, customerId])
+  @@index([userId, isActive])
+  @@map("customer_contacts")
+}

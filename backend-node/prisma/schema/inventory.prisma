@@ -1,5 +1,6 @@
 model Warehouse {
   id        Int             @id @default(autoincrement())
+  branchId  Int?
   code      String          @unique @db.VarChar(32)
   name      String          @db.VarChar(160)
   address   String?         @db.VarChar(255)
@@ -11,15 +12,17 @@ model Warehouse {
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
 
-  manager          User?                 @relation("WarehouseManager", fields: [managerId], references: [id], onDelete: SetNull)
-  stocks           WarehouseStock[]
-  movements        StockMovement[]
-  access           UserWarehouseAccess[]
-  purchaseOrders   PurchaseOrder[]
-  salesOrders      SalesOrder[]
-  goodsReceipts    GoodsReceipt[]
-  fulfillments     SalesFulfillment[]
+  branch         Branch?               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  manager        User?                 @relation("WarehouseManager", fields: [managerId], references: [id], onDelete: SetNull)
+  stocks         WarehouseStock[]
+  movements      StockMovement[]
+  access         UserWarehouseAccess[]
+  purchaseOrders PurchaseOrder[]
+  salesOrders    SalesOrder[]
+  goodsReceipts  GoodsReceipt[]
+  fulfillments   SalesFulfillment[]
 
+  @@index([branchId, status])
   @@index([status])
   @@map("warehouses")
 }
