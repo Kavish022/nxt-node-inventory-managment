@@ -2,6 +2,11 @@
 
 Express, TypeScript, Prisma 6 and MySQL-compatible SQL. See the [root README](../README.md) for setup, migrations, demo accounts, browser verification and current limitations.
 
+The [customer approval workflow database guide](docs/customer-approval-workflow.md)
+explains the new company, development project, requirement revision, stage,
+submission, and review models. This is a schema foundation; workflow endpoints
+and customer portal screens are not implemented yet.
+
 ## Commands
 
 ```powershell

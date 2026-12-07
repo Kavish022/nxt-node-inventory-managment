@@ -41,7 +41,7 @@ model User {
   passwordHash    String            @db.VarChar(255)
   avatarUrl       String?           @db.VarChar(500)
   stripeAccountId String?           @unique @db.VarChar(255)
-  createLearnings Learning[] @relation("LearningCreator")
+  createLearnings Learning[]        @relation("LearningCreator")
   roleId          Int
   accountStatus   UserAccountStatus @default(ACTIVE)
   emailVerifiedAt DateTime?
@@ -50,19 +50,26 @@ model User {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
-  role                 Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  refreshTokens        RefreshToken[]
-  passwordResetTokens  PasswordResetToken[]
-  notifications        Notification[]
-  auditLogs            AuditLog[]
-  warehouseAccess      UserWarehouseAccess[]
-  managedWarehouses    Warehouse[]           @relation("WarehouseManager")
-  stockMovements       StockMovement[]
-  createdProducts      Product[]             @relation("ProductCreator")
-  createdPurchaseOrders PurchaseOrder[]      @relation("PurchaseOrderCreator")
-  createdSalesOrders   SalesOrder[]          @relation("SalesOrderCreator")
-  sentPayments         Payment[]             @relation("PaymentSender")
-  receivedPayments     Payment[]             @relation("PaymentReceiver")
+  role                       Role                         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  refreshTokens              RefreshToken[]
+  passwordResetTokens        PasswordResetToken[]
+  notifications              Notification[]
+  auditLogs                  AuditLog[]
+  warehouseAccess            UserWarehouseAccess[]
+  managedWarehouses          Warehouse[]                  @relation("WarehouseManager")
+  stockMovements             StockMovement[]
+  createdProducts            Product[]                    @relation("ProductCreator")
+  createdPurchaseOrders      PurchaseOrder[]              @relation("PurchaseOrderCreator")
+  createdSalesOrders         SalesOrder[]                 @relation("SalesOrderCreator")
+  sentPayments               Payment[]                    @relation("PaymentSender")
+  receivedPayments           Payment[]                    @relation("PaymentReceiver")
+  companyMemberships         CompanyMember[]
+  customerContacts           CustomerContact[]
+  createdDevelopmentProjects DevelopmentProject[]         @relation("DevelopmentProjectCreator")
+  ownedDevelopmentProjects   DevelopmentProject[]         @relation("DevelopmentProjectOwner")
+  submittedRequirements      ProjectRequirementRevision[] @relation("RequirementSubmitter")
+  ownedProjectStages         ProjectStage[]               @relation("ProjectStageOwner")
+  stageSubmissions           StageSubmission[]            @relation("StageSubmitter")
 
   @@index([roleId])
   @@index([deletedAt])

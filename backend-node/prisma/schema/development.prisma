@@ -1,0 +1,185 @@
+enum DevelopmentProjectStatus {
+  DRAFT
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectStageStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  AWAITING_APPROVAL
+  CHANGES_REQUESTED
+  COMPLETED
+  CANCELLED
+}
+
+enum StageSubmissionStatus {
+  PENDING_REVIEW
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+  SUPERSEDED
+}
+
+enum StageReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+// One project develops one product or revision for one customer. A product may have many projects.
+model DevelopmentProject {
+  id             Int                      @id @default(autoincrement())
+  companyId      Int
+  branchId       Int?
+  customerId     Int
+  productId      Int?
+  projectNumber  String                   @db.VarChar(40)
+  title          String                   @db.VarChar(200)
+  description    String?                  @db.Text
+  status         DevelopmentProjectStatus @default(DRAFT)
+  createdById    Int
+  ownerId        Int?
+  plannedStartAt DateTime?
+  plannedEndAt   DateTime?
+  completedAt    DateTime?
+  cancelledAt    DateTime?
+  // Used by the future service to reject concurrent updates based on stale state.
+  version        Int                      @default(0)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  company      Company                      @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branch       Branch?                      @relation(fields: [branchId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  customer     Customer                     @relation(fields: [customerId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  product      Product?                     @relation(fields: [productId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  createdBy    User                         @relation("DevelopmentProjectCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner        User?                        @relation("DevelopmentProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requirements ProjectRequirementRevision[]
+  stages       ProjectStage[]
+  submissions  StageSubmission[]
+
+  @@unique([companyId, projectNumber])
+  @@unique([id, customerId])
+  @@index([companyId, status, createdAt])
+  @@index([branchId, companyId])
+  @@index([customerId, companyId])
+  @@index([productId, companyId])
+  @@index([ownerId, status])
+  @@index([createdById])
+  @@map("development_projects")
+}
+
+// Submitted requirements are snapshots. Rework creates a new revision, never replaces this row.
+model ProjectRequirementRevision {
+  id                  Int       @id @default(autoincrement())
+  projectId           Int
+  revision            Int
+  title               String    @db.VarChar(200)
+  requirements        String    @db.Text
+  requestedQuantity   Decimal?  @db.Decimal(14, 4)
+  unitOfMeasure       String?   @db.VarChar(32)
+  requestedDeliveryAt DateTime?
+  specifications      Json?
+  // Metadata only: [{ storageKey, fileName, mimeType, sizeBytes }]. No file bytes or signed URLs.
+  attachments         Json?
+  changeSummary       String?   @db.VarChar(1000)
+  submittedById       Int
+  submittedAt         DateTime  @default(now())
+
+  project     DevelopmentProject @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  submittedBy User               @relation("RequirementSubmitter", fields: [submittedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  submissions StageSubmission[]
+
+  @@unique([projectId, revision])
+  @@unique([id, projectId])
+  @@index([submittedById])
+  @@map("project_requirement_revisions")
+}
+
+// Each project owns its stage sequence; stages are not ProductStatus values.
+model ProjectStage {
+  id                       Int                @id @default(autoincrement())
+  projectId                Int
+  position                 Int
+  name                     String             @db.VarChar(120)
+  description              String?            @db.Text
+  status                   ProjectStageStatus @default(NOT_STARTED)
+  requiresCustomerApproval Boolean            @default(true)
+  ownerId                  Int?
+  plannedStartAt           DateTime?
+  plannedEndAt             DateTime?
+  startedAt                DateTime?
+  completedAt              DateTime?
+  version                  Int                @default(0)
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+
+  project     DevelopmentProject @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner       User?              @relation("ProjectStageOwner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  submissions StageSubmission[]
+
+  @@unique([projectId, position])
+  @@unique([id, projectId])
+  @@index([projectId, status])
+  @@index([ownerId, status])
+  @@map("project_stages")
+}
+
+// Each review round gets a new submission tied to an exact requirement revision and approver.
+model StageSubmission {
+  id                    Int                   @id @default(autoincrement())
+  projectId             Int
+  customerId            Int
+  stageId               Int
+  requirementRevisionId Int
+  revision              Int
+  reviewerContactId     Int
+  title                 String                @db.VarChar(200)
+  summary               String                @db.Text
+  proposedStartAt       DateTime?
+  proposedEndAt         DateTime?
+  proposedAmount        Decimal?              @db.Decimal(12, 2)
+  currency              String                @default("INR") @db.Char(3)
+  deliverables          Json?
+  attachments           Json?
+  status                StageSubmissionStatus @default(PENDING_REVIEW)
+  submittedById         Int
+  submittedAt           DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  project             DevelopmentProject         @relation(fields: [projectId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  stage               ProjectStage               @relation(fields: [stageId, projectId], references: [id, projectId], onDelete: Restrict, onUpdate: Restrict)
+  requirementRevision ProjectRequirementRevision @relation(fields: [requirementRevisionId, projectId], references: [id, projectId], onDelete: Restrict, onUpdate: Restrict)
+  reviewerContact     CustomerContact            @relation(fields: [reviewerContactId, customerId], references: [id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  submittedBy         User                       @relation("StageSubmitter", fields: [submittedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  review              StageReview?
+
+  @@unique([stageId, revision])
+  @@unique([id, reviewerContactId])
+  @@index([projectId, customerId])
+  @@index([requirementRevisionId, projectId])
+  @@index([reviewerContactId, customerId])
+  @@index([stageId, projectId])
+  @@index([projectId, status])
+  @@index([submittedById])
+  @@map("stage_submissions")
+}
+
+// MVP: one designated customer approver and one final decision per submission.
+// The composite foreign key prevents recording a decision for a different contact.
+model StageReview {
+  id                Int                 @id @default(autoincrement())
+  submissionId      Int                 @unique
+  reviewerContactId Int
+  decision          StageReviewDecision
+  feedback          String?             @db.Text
+  reviewedAt        DateTime            @default(now())
+
+  submission StageSubmission @relation(fields: [submissionId, reviewerContactId], references: [id, reviewerContactId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([submissionId, reviewerContactId])
+  @@map("stage_reviews")
+}

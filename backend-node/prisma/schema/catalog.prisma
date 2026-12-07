@@ -18,6 +18,7 @@ model Category {
 
 model Product {
   id              Int           @id @default(autoincrement())
+  companyId       Int?
   sku             String        @unique @db.VarChar(64)
   barcode         String?       @unique @db.VarChar(64)
   name            String        @db.VarChar(180)
@@ -36,15 +37,19 @@ model Product {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  category          Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  createdBy         User?              @relation("ProductCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  images            ProductImage[]
-  stocks            WarehouseStock[]
-  movements         StockMovement[]
-  supplierProducts  SupplierProduct[]
-  purchaseOrderItems PurchaseOrderItem[]
-  salesOrderItems   SalesOrderItem[]
+  company             Company?             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  developmentProjects DevelopmentProject[]
+  category            Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdBy           User?                @relation("ProductCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  images              ProductImage[]
+  stocks              WarehouseStock[]
+  movements           StockMovement[]
+  supplierProducts    SupplierProduct[]
+  purchaseOrderItems  PurchaseOrderItem[]
+  salesOrderItems     SalesOrderItem[]
 
+  @@unique([id, companyId])
+  @@index([companyId, status])
   @@index([categoryId, status])
   @@index([name])
   @@map("products")
