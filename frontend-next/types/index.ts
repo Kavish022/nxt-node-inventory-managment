@@ -14,6 +14,9 @@ export interface User {
   role: RoleName;
   permissions: string[];
   avatarUrl: string | null;
+  phone?: string | null;
+  jobTitle?: string | null;
+  department?: string | null;
   createdAt: string;
 }
 
