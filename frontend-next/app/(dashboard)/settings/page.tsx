@@ -164,13 +164,8 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      {/* Parent Container: Left (User Details & Picture) + Right (Edit Profile & Change Password) */}
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-        {/* Left Container */}
-        <section
-          aria-label="Your profile"
-          className={`${panelClass} flex h-full flex-col gap-6 lg:col-span-5`}
-        >
+      {/* Single Unified Account & Profile Container */}
+      <section aria-label="Your profile" className={`${panelClass} space-y-6`}>
           <div className="flex flex-wrap items-center gap-4">
             <div className="relative">
               <UserAvatar
@@ -375,7 +370,7 @@ export default function SettingsPage() {
             </div>
           </dl>
 
-          <div className="mt-auto rounded-lg bg-slate-50 p-4 dark:bg-slate-800/60">
+          <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800/60">
             <h3 className="text-sm font-semibold">What your role allows</h3>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {user && roleDescriptions[user.role]}
@@ -385,14 +380,11 @@ export default function SettingsPage() {
               role; an administrator can update your access.
             </p>
           </div>
-        </section>
 
-        {/* Right Container (Single Unified Card) */}
-        <div className={`${panelClass} flex h-full flex-col gap-6 lg:col-span-7`}>
           <form
             aria-label="Edit profile"
             noValidate
-            className="space-y-4"
+            className="space-y-4 border-t border-slate-200 pt-6 dark:border-slate-800"
             onSubmit={(event) => {
               event.preventDefault();
               setProfileErrors({});
@@ -496,7 +488,7 @@ export default function SettingsPage() {
           <form
             aria-label="Change password"
             noValidate
-            className="flex flex-1 flex-col justify-between gap-4 border-t border-slate-200 pt-6 dark:border-slate-800"
+            className="space-y-4 border-t border-slate-200 pt-6 dark:border-slate-800"
             onSubmit={(event) => {
               event.preventDefault();
               const errors: Record<string, string> = {};
@@ -564,8 +556,7 @@ export default function SettingsPage() {
               </button>
             </div>
           </form>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
