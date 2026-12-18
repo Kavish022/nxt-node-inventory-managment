@@ -26,7 +26,7 @@ export function UserAvatar({
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-sky-200 bg-sky-100 font-bold text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200 ${className}`}
     >
       {avatarUrl &&
-      /^https?:\/\//i.test(avatarUrl) &&
+      /^(https?:\/\/|blob:)/i.test(avatarUrl) &&
       failedUrl !== avatarUrl ? (
         <img
           src={avatarUrl}
